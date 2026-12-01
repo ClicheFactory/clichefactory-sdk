@@ -7,6 +7,8 @@ Usage:
     clichefactory extract-batch      Extract from multiple documents
     clichefactory to-markdown        Convert a document to markdown
     clichefactory to-markdown-batch  Convert multiple documents to markdown
+    clichefactory draft              Draft an extraction schema from a description
+    clichefactory balance            Show your credit balance
     clichefactory doctor             Check dependencies and configuration
 """
 from __future__ import annotations
@@ -263,6 +265,70 @@ def _format_balance(bal: Any) -> str:
         if pr.to_markdown is not None:
             lines.append(f"  to-markdown     {_pages_text(pr.to_markdown)}")
     return "\n".join(lines)
+
+
+def _format_draft(draft: Any, *, saved_model: str | None) -> str:
+    lines = [f"Drafted: {draft.summary}" if draft.summary else "Drafted."]
+    if draft.notes:
+        lines.append("Check these before a large batch:")
+        for note in draft.notes:
+            where = f" {note.field}:" if note.field else ""
+            lines.append(f"  - [{note.kind}]{where} {note.message}")
+    lines.append(f"Credits used: {draft.credits_used}")
+    if saved_model:
+        lines.append(f'To change it: clichefactory draft "<the change>" --refine {saved_model}')
+    return "\n".join(lines)
+
+
+def _load_draft_model(path: str) -> dict[str, Any]:
+    """The model to refine: a --save-model file, or a whole draft saved with --json."""
+    p = Path(path)
+    if not p.is_file():
+        _error(f"File not found: {path}")
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as e:
+        _error(f"Invalid JSON in {path}: {e}")
+    if isinstance(data, dict) and isinstance(data.get("model"), dict) and "json_schema" in data:
+        return data["model"]
+    if isinstance(data, dict) and "root_model" in data:
+        return data
+    _error(
+        f"{path} is not a draft.",
+        hint="Pass a file written by draft --save-model, or a whole draft saved with draft --json.",
+    )
+    return {}  # unreachable
+
+
+def cmd_draft(args: argparse.Namespace) -> None:
+    """Draft an extraction schema from a plain-language description."""
+    from clichefactory.errors import ClicheFactoryError
+
+    cfg = load_config()
+    args.client_mode = "service"  # drafting runs on the service, whatever the default mode
+    current_model = _load_draft_model(args.refine) if args.refine else None
+    try:
+        client = _build_client(args, cfg)
+        draft = client.draft_model(
+            args.description, current_model=current_model, language=args.language
+        )
+    except ClicheFactoryError as e:
+        _error(str(e), hint=getattr(e.info, "hint", None))
+        return
+    except KeyboardInterrupt:
+        print("\nAborted.", file=sys.stderr)
+        sys.exit(130)
+
+    if args.json:
+        _write_output(draft.model_dump(mode="json"), args.output)
+        return
+    if args.save_model:
+        Path(args.save_model).write_text(
+            json.dumps(draft.model, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
+    # The schema goes to stdout (or -o) so it can be piped or saved; the rest to stderr.
+    print(_format_draft(draft, saved_model=args.save_model), file=sys.stderr)
+    _write_output(draft.json_schema, args.output)
 
 
 def cmd_balance(args: argparse.Namespace) -> None:
@@ -682,6 +748,49 @@ def build_parser() -> argparse.ArgumentParser:
     _add_connection_args(p_md_batch)
     _add_parsing_args(p_md_batch)
 
+    # --- draft ---
+    p_draft = subparsers.add_parser(
+        "draft",
+        help="Draft an extraction schema from a description of the fields (service mode)",
+        description=(
+            "Draft an extraction schema from a description in your own words, then use it "
+            "with extract --schema. One flat charge per draft."
+        ),
+    )
+    p_draft.add_argument(
+        "description",
+        help=(
+            'What to extract, in any language, e.g. "invoices from our carriers: number, '
+            'date, total, line items". With --refine, the change to make.'
+        ),
+    )
+    p_draft.add_argument(
+        "-o", "--output",
+        help="Write the schema to this file, for extract --schema (default: stdout)",
+    )
+    p_draft.add_argument(
+        "--save-model", dest="save_model", metavar="FILE",
+        help="Also save the draft's model, to change it later with --refine",
+    )
+    p_draft.add_argument(
+        "--refine", metavar="FILE",
+        help="Change an earlier draft: a file from --save-model, or a whole draft from --json",
+    )
+    p_draft.add_argument(
+        "--language",
+        help="Two-letter code for the summary and notes (default: the description's language)",
+    )
+    p_draft.add_argument(
+        "--json", action="store_true",
+        help="Output the whole draft (schema, model, summary, notes) as JSON instead",
+    )
+    p_draft.add_argument("--api-key", dest="api_key", help="ClicheFactory service API key")
+    p_draft.add_argument("--base-url", dest="base_url", help="Service base URL")
+    p_draft.add_argument(
+        "--model", help="BYOK: draft on your own model (e.g. openai/gpt-4o), with --model-api-key",
+    )
+    p_draft.add_argument("--model-api-key", dest="model_api_key", help="BYOK: API key for --model")
+
     # --- balance ---
     p_balance = subparsers.add_parser(
         "balance", help="Show your credit balance and how many pages it buys",
@@ -714,6 +823,7 @@ def main(argv: list[str] | None = None) -> None:
         "extract-batch": cmd_extract_batch,
         "to-markdown": cmd_to_markdown,
         "to-markdown-batch": cmd_to_markdown_batch,
+        "draft": cmd_draft,
         "balance": cmd_balance,
         "doctor": cmd_doctor,
     }

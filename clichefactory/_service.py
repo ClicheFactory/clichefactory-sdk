@@ -19,6 +19,7 @@ from clichefactory.errors import (
     ConfigurationError,
     ErrorInfo,
     ExtractionError,
+    ModelDraftError,
     ParsingError,
     ServiceUnavailableError,
     UploadError,
@@ -318,6 +319,127 @@ async def service_balance(*, base_url: str | None, api_key: str) -> dict[str, An
             )
         )
     return data
+
+
+# Drafting runs two model calls server-side; give it longer than a balance read.
+_DRAFT_TIMEOUT_S = 180.0
+
+
+async def service_model_draft(
+    *,
+    base_url: str | None,
+    api_key: str,
+    description: str,
+    current_model: dict[str, Any] | None = None,
+    language: str | None = None,
+    llm: Endpoint | None = None,
+) -> dict[str, Any]:
+    """``POST /v1/models/draft``: a schema drafted from a plain-language description."""
+    url = resolve_service_base_url(base_url) + "/v1/models/draft"
+    body: dict[str, Any] = {"description": description}
+    if current_model is not None:
+        body["current_model"] = current_model
+    if language:
+        body["language"] = language
+    extraction = _endpoint_to_payload(llm)
+    if extraction is not None:
+        # BYOK: with an api_key the draft runs on the caller's model and key.
+        # Without one the service uses its own model and ignores this.
+        body["config"] = {"extraction": extraction}
+
+    # Derived once before the retry loop, so a retry after a lost response
+    # replays the draft instead of drafting (and billing) it twice.
+    request_headers = _headers(api_key, idempotency_key=_idempotency_key_for(body))
+
+    try:
+        async with httpx.AsyncClient(timeout=_DRAFT_TIMEOUT_S) as client:
+
+            async def _send() -> httpx.Response:
+                return await client.post(url, json=body, headers=request_headers)
+
+            resp = await request_with_retries(_send)
+    except httpx.RequestError as e:
+        raise ServiceUnavailableError(
+            ErrorInfo(
+                code="service.unavailable",
+                message="Could not reach ClicheFactory service.",
+                hint=str(e),
+            )
+        ) from e
+
+    if resp.status_code == 401:
+        raise AuthenticationError(
+            ErrorInfo(code="auth.invalid_api_key", message="Invalid API key for service.")
+        )
+    if resp.status_code == 403:
+        raise ModelDraftError(
+            ErrorInfo(
+                code="draft.insufficient_credits",
+                message="Not enough credits to draft a schema.",
+                hint="See the balance with client.balance() or `clichefactory balance`; top up in the web app.",
+            )
+        )
+    if is_in_flight_conflict(resp):
+        raise AlreadyInFlightError(
+            ErrorInfo(
+                code="service.already_in_flight",
+                message="An identical draft request is still being processed by the service.",
+                hint=(
+                    f"Retry in ~{resp.headers.get('Retry-After', '?')}s with the same "
+                    "description; the server will replay the original response."
+                ),
+                retryable=True,
+            )
+        )
+    if resp.status_code == 422:
+        detail = _response_detail(resp)
+        if isinstance(detail, dict) and "problems" in detail:
+            problems = "; ".join(str(p) for p in detail.get("problems") or [])
+            raise ModelDraftError(
+                ErrorInfo(
+                    code="draft.invalid",
+                    message=str(detail.get("detail") or "Could not draft a valid schema."),
+                    hint=(
+                        f"Problems: {problems}. Describe the fields more concretely, "
+                        "or split a long request into smaller ones."
+                    ),
+                )
+            )
+    if 400 <= resp.status_code < 500:
+        raise ModelDraftError(
+            ErrorInfo(
+                code="draft.rejected",
+                message=f"The service rejected the draft request (HTTP {resp.status_code}).",
+                hint=resp.text[:2000],
+            )
+        )
+    if resp.status_code != 200:
+        raise ServiceUnavailableError(
+            ErrorInfo(
+                code="service.model_draft_failed",
+                message=f"Model draft failed (HTTP {resp.status_code}).",
+                hint=resp.text[:2000],
+                retryable=True,
+            )
+        )
+    data = resp.json()
+    if not isinstance(data, dict) or "json_schema" not in data or "model" not in data:
+        raise ServiceUnavailableError(
+            ErrorInfo(
+                code="service.invalid_response",
+                message="Service returned an unexpected response for the draft.",
+                hint=str(data)[:2000],
+            )
+        )
+    return data
+
+
+def _response_detail(resp: httpx.Response) -> Any:
+    try:
+        body = resp.json()
+    except ValueError:
+        return None
+    return body.get("detail") if isinstance(body, dict) else None
 
 
 @dataclass(frozen=True, slots=True)
