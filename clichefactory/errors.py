@@ -85,6 +85,23 @@ class ValidationError(ClicheFactoryError):
     pass
 
 
+class ModelDraftError(ClicheFactoryError):
+    """Raised when ``client.draft_model()`` gets no draft back.
+
+    Error codes:
+
+    - ``draft.invalid`` — the description could not be turned into a valid
+      schema. Not billed. The hint lists the problems; describe the fields
+      more concretely, or split a long request into smaller ones.
+    - ``draft.insufficient_credits`` — the balance is too low for a draft
+      (see ``client.balance()``).
+    - ``draft.rejected`` — the service rejected the request (HTTP 4xx), for
+      example a description over 4000 characters; the hint has its reason.
+    """
+
+    pass
+
+
 class LongExtractionError(ClicheFactoryError):
     """Raised when long-document orchestration fails.
 

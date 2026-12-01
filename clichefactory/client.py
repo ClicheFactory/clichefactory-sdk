@@ -15,6 +15,7 @@ from clichefactory.errors import (
 )
 from clichefactory.types import (
     Balance,
+    ModelDraft,
     Endpoint,
     ParsingOptions,
     PostprocessFn,
@@ -415,4 +416,77 @@ class Client:
         from clichefactory._utils import run_sync
 
         return run_sync(self.balance_async())
+
+    async def draft_model_async(
+        self,
+        description: str,
+        *,
+        current_model: ModelDraft | dict[str, Any] | None = None,
+        language: str | None = None,
+    ) -> ModelDraft:
+        """Draft an extraction schema from a plain-language description.
+
+        Say what you want from your documents, in any language::
+
+            draft = client.draft_model(
+                "Carrier invoices: number, date, total, and the line items"
+            )
+            for note in draft.notes:
+                print(note.kind, note.message)
+            data = client.cliche(draft.json_schema).extract(file="invoice.pdf")
+
+        Read ``draft.notes`` before a large batch: they say what the draft
+        assumed and what a schema could not express.
+
+        To change a draft, describe the change and pass the draft back::
+
+            draft = client.draft_model("Also the VAT number", current_model=draft)
+
+        Service mode only. One flat charge per draft (a free page, if any are
+        left); a description that cannot become a valid schema raises
+        :class:`~clichefactory.errors.ModelDraftError` and is not billed.
+        Asking again with the same arguments within 24 hours returns the same
+        draft without a second charge. With a BYOK ``model=`` (and its key) on
+        the client, the draft runs on that model and is billed at the BYOK rate.
+
+        Parameters
+        ----------
+        description:
+            The fields to extract, in your own words. With ``current_model``,
+            the change to make instead. Up to 4000 characters.
+        current_model:
+            An earlier :class:`~clichefactory.ModelDraft` (or its ``.model``)
+            to change rather than start over.
+        language:
+            Two-letter code for ``summary`` and ``notes``; detected from the
+            description when omitted.
+        """
+        from clichefactory._service import service_model_draft
+
+        api_key = self.require_service_auth()
+        if isinstance(current_model, ModelDraft):
+            current_model = current_model.model
+        data = await service_model_draft(
+            base_url=self._base_url,
+            api_key=api_key,
+            description=description,
+            current_model=current_model,
+            language=language,
+            llm=self._llm,
+        )
+        return ModelDraft.model_validate(data)
+
+    def draft_model(
+        self,
+        description: str,
+        *,
+        current_model: ModelDraft | dict[str, Any] | None = None,
+        language: str | None = None,
+    ) -> ModelDraft:
+        """Synchronous :meth:`draft_model_async`."""
+        from clichefactory._utils import run_sync
+
+        return run_sync(
+            self.draft_model_async(description, current_model=current_model, language=language)
+        )
 

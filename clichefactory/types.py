@@ -133,6 +133,41 @@ class Balance(BaseModel):
     pages_remaining: PagesRemaining | None = None
 
 
+class ModelDraftNote(BaseModel):
+    """One point for the user to review in a drafted schema."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    field: str | None = None
+    """``"Model.field"`` the note is about, or None for the schema as a whole."""
+    kind: str
+    """``assumption``, ``ambiguity``, ``unsupported`` or ``check``."""
+    message: str
+
+
+class ModelDraft(BaseModel):
+    """A schema drafted from a plain-language description (``client.draft_model()``).
+
+    ``json_schema`` goes to extraction unchanged, e.g.
+    ``client.cliche(draft.json_schema).extract(file=...)``. Read ``notes``
+    before a large batch: they say what the draft assumed and what it could
+    not express. To change the draft, pass it back as ``current_model=``.
+    """
+
+    model_config = ConfigDict(extra="ignore")
+
+    json_schema: dict[str, Any]
+    """The schema, ready to extract with."""
+    model: dict[str, Any]
+    """The same schema in ClicheFactory's editor format; what refining sends back."""
+    summary: str = ""
+    notes: list[ModelDraftNote] = Field(default_factory=list)
+    language: str = "en"
+    """Language of ``summary`` and ``notes``."""
+    credits_used: int = 0
+    """0 when a free page paid for the draft."""
+
+
 class ExtractMeta(BaseModel):
     model_config = ConfigDict(extra="allow")
 

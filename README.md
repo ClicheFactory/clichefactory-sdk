@@ -122,6 +122,44 @@ You can also bind a config to a cliche with `client.cliche(config_id="cfg-...")`
 
 **Precedence:** anything you pass inline wins over the config. If you provide both a schema (via `cliche(Model)`) and a `config_id`, your inline schema is used and the config fills the remaining gaps (mode, artifact, BYOK). Re-publish the config in ClicheFactory for edits to take effect.
 
+### Draft a schema from a description
+
+No schema yet? Say what you want from your documents, in any language, and the
+service drafts one (service mode only):
+
+```python
+from clichefactory import factory
+
+client = factory(api_key="cliche-...")
+
+draft = client.draft_model("Carrier invoices: number, date, total, and the line items")
+print(draft.summary)
+for note in draft.notes:                 # what the draft assumed, or could not express
+    print(note.kind, note.field, note.message)
+
+data = client.cliche(draft.json_schema).extract(file="invoice.pdf")  # -> dict
+
+# To change it, describe the change and pass the draft back:
+draft = client.draft_model("Also the VAT number", current_model=draft)
+```
+
+`draft.json_schema` goes to extraction unchanged; `draft.model` is the same
+schema in ClicheFactory's editor format. Read the notes before a large batch.
+Each draft is one flat charge (a free page, if any are left). A description that
+cannot become a valid schema raises `ModelDraftError` (`draft.invalid`, with the
+problems in the hint) and is not billed. Asking again with the same arguments
+within 24 hours returns the same draft without a second charge. With a BYOK
+`model=` and key on the client, the draft runs on your model.
+
+From the command line:
+
+```bash
+clichefactory draft "invoices from our carriers: number, date, total, line items" \
+  -o schema.json --save-model model.json      # notes go to stderr
+clichefactory draft "also the VAT number" --refine model.json -o schema.json --save-model model.json
+clichefactory extract invoice.pdf --schema schema.json
+```
+
 ## Extraction modes
 
 | Mode | Local | Service | Description |

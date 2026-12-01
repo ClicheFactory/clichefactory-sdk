@@ -2,6 +2,27 @@
 
 All notable changes to `clichefactory` are documented in this file.
 
+## [0.11.0] — 2026-12-01
+
+### Added
+
+- **Draft a schema from a description:** `client.draft_model(description)`
+  (and `draft_model_async`) calls the service's `POST /v1/models/draft` and
+  returns a `ModelDraft`: `json_schema` to extract with unchanged, `model` (the
+  editor format), `summary`, `notes` to review before a large batch, `language`
+  and `credits_used`. Pass `current_model=` (a `ModelDraft` or its `.model`) to
+  change an earlier draft instead of starting over. Service mode only; one flat
+  charge per draft. A BYOK `model=` with a key on the client drafts on that
+  model. Retries reuse one idempotency key, so a lost response is never billed
+  twice, and the same request within 24 hours replays the same draft.
+- **`ModelDraftError`** for a draft that does not come back: `draft.invalid`
+  (the description could not become a valid schema; not billed; the problems
+  are in the hint), `draft.insufficient_credits` and `draft.rejected`.
+- **CLI `clichefactory draft "<description>"`:** prints the schema (or writes
+  it with `-o` for `extract --schema`) and the summary and notes to stderr.
+  `--save-model` keeps the draft's model and `--refine` changes it; `--json`
+  outputs the whole draft; `--model` / `--model-api-key` draft on your own key.
+
 ## [0.10.0] — 2026-11-23
 
 Same as 0.10.0rc1, which was tested on the ClicheFactory dev environment,
