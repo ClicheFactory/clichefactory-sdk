@@ -1,7 +1,14 @@
 <!-- The schema leaves the code: the user owns the setup in the web app, the code names it. -->
+::: rest python
 ## Use a saved config in production
 
 A schema written into the code changes only with the code. For production, have the user keep the setup in the web app instead: there they save the model and publish it as a config (Library → Configs), which gives it a `config_id` (`cfg-...`). The config brings the schema, the extraction mode, a model they trained and their own model key, so changing any of these later needs no code change. This is also how a trained model is used.
+:::
+::: mcp
+## Use a saved config
+
+The user may keep a setup in the web app: a model saved and published as a config (Library → Configs), with a `config_id` (`cfg-...`). The config brings the schema, the extraction mode, a model they trained and their own model key, so you do not rebuild the schema in the conversation, and what they change there needs nothing here. This is also how a trained model is used from an assistant.
+:::
 
 1. **Find the ID.** If the user mentions a saved setup but not its ID, call {op:list_configs}: it lists the configs published for the API key's account, newest first, with each one's `config_id` and `name`. Never the model key.
 ::: rest
@@ -32,7 +39,9 @@ A schema written into the code changes only with the code. For production, have 
 
    Keep a Pydantic model in the code and the config supplies the rest: `client.cliche(Order).extract(file="order.pdf", config_id="cfg-8e42...")` returns an `Order`.
 :::
+::: rest python
 4. **Wire the result in.** Map the fields to the target system (ERP, TMS, origination system, database) by the names in the schema. The shape is the same on every call.
+:::
 
 Anything passed with the call, such as {param:extract.schema} or {param:extract.extraction_mode}, overrides the config's value; the config fills the rest. The service always uses the most recently published version, so re-publishing in the web app changes what the next call does. An unknown or revoked ID, or one from another account, is not found; these are not told apart.
 ::: rest
