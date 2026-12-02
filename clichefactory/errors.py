@@ -57,6 +57,19 @@ class AlreadyInFlightError(ClicheFactoryError):
     pass
 
 
+class NotFoundError(ClicheFactoryError):
+    """Raised when the service has no such resource for this API key.
+
+    Error codes:
+
+    - ``config.not_found`` — ``client.config(config_id)`` found no published
+      config with that ID in the API key's account. An unknown ID, a revoked
+      config and another account's config all raise this, on purpose.
+    """
+
+    pass
+
+
 class UploadError(ClicheFactoryError):
     pass
 

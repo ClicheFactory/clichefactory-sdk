@@ -2,6 +2,25 @@
 
 All notable changes to `clichefactory` are documented in this file.
 
+## [0.12.0] — 2026-12-02
+
+### Added
+
+- **List and read saved configs:** `client.configs()` (and `configs_async`)
+  returns the configs published in the web app for the API key's account, as
+  `Config` models, newest publish first; revoked configs are left out. Each has
+  `config_id` (to pass to `extract(..., config_id=...)`), `name`,
+  `extraction_mode`, `has_schema`, `artifact_id`, `model_name`, `has_byok_key`,
+  `max_tokens`, `temperature`, `allow_partial`, `created_at` and `updated_at`.
+  The model key is never returned. Service mode only, not billed.
+- **`client.config(config_id)`** (and `config_async`) returns one config as a
+  `ConfigDetail`: the same fields plus `json_schema`, the schema an extraction
+  with it returns (`None` when the config has none).
+- **`NotFoundError`** (code `config.not_found`): `client.config()` raises it for
+  an unknown or revoked ID, or one from another account; the service does not
+  tell these apart. An admin key raises `ConfigurationError`
+  (`config.no_configs`), an invalid key `AuthenticationError`.
+
 ## [0.11.0] — 2026-12-01
 
 ### Added

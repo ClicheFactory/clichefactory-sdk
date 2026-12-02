@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import uuid
+from urllib.parse import quote
 from dataclasses import dataclass
 from typing import Any, TypeVar
 
@@ -20,6 +21,7 @@ from clichefactory.errors import (
     ErrorInfo,
     ExtractionError,
     ModelDraftError,
+    NotFoundError,
     ParsingError,
     ServiceUnavailableError,
     UploadError,
@@ -315,6 +317,100 @@ async def service_balance(*, base_url: str | None, api_key: str) -> dict[str, An
             ErrorInfo(
                 code="service.invalid_response",
                 message="Service returned an unexpected response for the balance.",
+                hint=str(data)[:2000],
+            )
+        )
+    return data
+
+
+async def _get_own_configs(*, url: str, api_key: str) -> httpx.Response:
+    """GET a ``/v1/configs`` route; map transport, auth and admin-key errors."""
+    try:
+        async with httpx.AsyncClient(timeout=30.0) as client:
+
+            async def _send() -> httpx.Response:
+                return await client.get(url, headers={"X-API-KEY": api_key})
+
+            resp = await request_with_retries(_send)
+    except httpx.RequestError as e:
+        raise ServiceUnavailableError(
+            ErrorInfo(
+                code="service.unavailable",
+                message="Could not reach ClicheFactory service.",
+                hint=str(e),
+            )
+        ) from e
+
+    if resp.status_code == 401:
+        raise AuthenticationError(
+            ErrorInfo(code="auth.invalid_api_key", message="Invalid API key for service.")
+        )
+    if resp.status_code == 400:
+        # The admin key has no configs of its own.
+        raise ConfigurationError(
+            ErrorInfo(
+                code="config.no_configs",
+                message="This API key has no configs of its own; use a tenant's API key.",
+                hint=resp.text[:2000],
+            )
+        )
+    return resp
+
+
+async def service_list_configs(*, base_url: str | None, api_key: str) -> list[dict[str, Any]]:
+    """``GET /v1/configs``: the API key's account's published configs, newest first."""
+    url = resolve_service_base_url(base_url) + "/v1/configs"
+    resp = await _get_own_configs(url=url, api_key=api_key)
+    if resp.status_code != 200:
+        raise ServiceUnavailableError(
+            ErrorInfo(
+                code="service.configs_failed",
+                message=f"Could not list the configs (HTTP {resp.status_code}).",
+                hint=resp.text[:2000],
+            )
+        )
+    data = resp.json()
+    configs = data.get("configs") if isinstance(data, dict) else None
+    if not isinstance(configs, list):
+        raise ServiceUnavailableError(
+            ErrorInfo(
+                code="service.invalid_response",
+                message="Service returned an unexpected response for the config list.",
+                hint=str(data)[:2000],
+            )
+        )
+    return configs
+
+
+async def service_get_config(
+    *, base_url: str | None, api_key: str, config_id: str
+) -> dict[str, Any]:
+    """``GET /v1/configs/{config_id}``: one of the API key's account's configs, with its schema."""
+    url = resolve_service_base_url(base_url) + "/v1/configs/" + quote(config_id, safe="")
+    resp = await _get_own_configs(url=url, api_key=api_key)
+    if resp.status_code == 404:
+        # Unknown, revoked and another account's IDs all look the same, on purpose.
+        raise NotFoundError(
+            ErrorInfo(
+                code="config.not_found",
+                message=f"No published config {config_id!r} in this API key's account.",
+                hint="List your configs with client.configs(); a revoked config is not found.",
+            )
+        )
+    if resp.status_code != 200:
+        raise ServiceUnavailableError(
+            ErrorInfo(
+                code="service.config_failed",
+                message=f"Could not read config {config_id!r} (HTTP {resp.status_code}).",
+                hint=resp.text[:2000],
+            )
+        )
+    data = resp.json()
+    if not isinstance(data, dict) or "config_id" not in data:
+        raise ServiceUnavailableError(
+            ErrorInfo(
+                code="service.invalid_response",
+                message="Service returned an unexpected response for the config.",
                 hint=str(data)[:2000],
             )
         )

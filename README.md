@@ -122,6 +122,20 @@ You can also bind a config to a cliche with `client.cliche(config_id="cfg-...")`
 
 **Precedence:** anything you pass inline wins over the config. If you provide both a schema (via `cliche(Model)`) and a `config_id`, your inline schema is used and the config fills the remaining gaps (mode, artifact, BYOK). Re-publish the config in ClicheFactory for edits to take effect.
 
+#### Find a config's ID
+
+List the configs published for your API key's account, newest first, instead of copying `cfg-...` from the web app:
+
+```python
+for cfg in client.configs():
+    print(cfg.config_id, cfg.name, cfg.extraction_mode, cfg.has_schema)
+
+cfg = client.config("cfg-8e42...")   # one config, with the schema it extracts
+cfg.json_schema                       # dict, or None when a trained model brings its own
+```
+
+`configs()` returns `Config` models; `config()` returns a `ConfigDetail` (the same fields plus `json_schema`). Neither ever returns your model key: `has_byok_key` says whether the config has one. `config()` raises `NotFoundError` for an unknown or revoked ID, or one from another account. Revoked configs are not listed. Both are async too (`configs_async()`, `config_async()`); service mode only, not billed.
+
 ### Draft a schema from a description
 
 No schema yet? Say what you want from your documents, in any language, and the
