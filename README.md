@@ -134,7 +134,22 @@ cfg = client.config("cfg-8e42...")   # one config, with the schema it extracts
 cfg.json_schema                       # dict, or None when a trained model brings its own
 ```
 
-`configs()` returns `Config` models; `config()` returns a `ConfigDetail` (the same fields plus `json_schema`). Neither ever returns your model key: `has_byok_key` says whether the config has one. `config()` raises `NotFoundError` for an unknown or revoked ID, or one from another account. Revoked configs are not listed. Both are async too (`configs_async()`, `config_async()`); service mode only, not billed.
+`configs()` returns `Config` models; `config()` returns a `ConfigDetail` (the same fields plus `json_schema`). Neither ever returns your model key: `has_byok_key` says whether the config has one. Revoked configs are not listed. Both are async too (`configs_async()`, `config_async()`); service mode only, not billed.
+
+| Error | `info.code` | When |
+| --- | --- | --- |
+| `NotFoundError` | `config.not_found` | `config(id)`: no published config with that ID in your account. An unknown ID, a revoked config and another account's config all look the same, on purpose. |
+| `ConfigurationError` | `config.no_configs` | The API key is the admin key, which has no configs of its own. Use a tenant's key. |
+| `ConfigurationError` | `config.invalid_id` | `config("")`: an empty ID; nothing is sent. |
+| `AuthenticationError` | `auth.invalid_api_key` | The API key is invalid. |
+
+From the command line:
+
+```bash
+clichefactory configs                              # ID, name, mode, schema, BYOK, last publish
+clichefactory configs cfg-8e42... -o schema.json   # the config's schema, ready for extract --schema
+clichefactory configs cfg-8e42... --json           # the whole config
+```
 
 ### Draft a schema from a description
 
@@ -433,6 +448,7 @@ the platform bills nothing for them.
 
 ```bash
 clichefactory balance          # readable summary; --json for the full response
+clichefactory configs          # your saved configs and their IDs
 clichefactory extract invoice.pdf --schema schema.json --show-cost   # cost on stderr
 ```
 

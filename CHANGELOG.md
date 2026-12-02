@@ -20,6 +20,11 @@ All notable changes to `clichefactory` are documented in this file.
   an unknown or revoked ID, or one from another account; the service does not
   tell these apart. An admin key raises `ConfigurationError`
   (`config.no_configs`), an invalid key `AuthenticationError`.
+- **CLI `clichefactory configs`:** lists your configs (ID, name, mode, whether
+  it has a schema or your model key, last publish). `clichefactory configs
+  <config_id>` shows one: its settings on stderr and its schema on stdout, or in
+  a file with `-o`, ready for `extract --schema`. `--json` prints the full
+  response.
 
 ## [0.11.0] — 2026-12-01
 

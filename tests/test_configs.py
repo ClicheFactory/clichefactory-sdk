@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from datetime import datetime
 from functools import partial
 from unittest.mock import MagicMock
@@ -226,3 +227,86 @@ def test_service_unreachable(monkeypatch):
     with pytest.raises(ServiceUnavailableError) as exc:
         _client().configs()
     assert exc.value.info.code == "service.unavailable"
+
+
+# ---------- CLI ----------
+
+
+def _run_cli(argv, capsys):
+    from unittest.mock import patch
+
+    from clichefactory.cli import main
+
+    with patch("clichefactory.cli.load_config") as cfg:
+        cfg.return_value = MagicMock(default_mode="local", api_key=None, base_url=None)
+        with patch("clichefactory.cli.resolve_api_key", return_value="cf-key"), \
+             patch("clichefactory.cli.resolve_base_url", return_value="http://svc.test"), \
+             patch("clichefactory.cli.resolve_model", return_value=None), \
+             patch("clichefactory.cli.resolve_model_api_key", return_value=None):
+            main(argv)
+    return capsys.readouterr()
+
+
+def test_cli_configs_lists_a_table(service, capsys):
+    _, requests = service
+    out = _run_cli(["configs"], capsys).out.splitlines()
+    assert out[0].split() == ["ID", "NAME", "MODE", "SCHEMA", "BYOK", "UPDATED"]
+    assert out[1].split() == ["cfg-8e42", "Invoices", "robust", "yes", "yes", "2026-12-01", "09:30"]
+    assert out[2].split() == ["cfg-1a2b", "Receipts", "default", "no", "no", "2026-10-01", "08:00"]
+    # Service mode, even though the configured default is local.
+    assert len(requests) == 1
+
+
+def test_cli_configs_empty(service, capsys):
+    state, _ = service
+    state["body"] = {"configs": []}
+    out = _run_cli(["configs"], capsys).out
+    assert "No published configs" in out
+
+
+def test_cli_configs_json(service, capsys):
+    out = _run_cli(["configs", "--json"], capsys).out
+    data = json.loads(out)
+    assert [c["config_id"] for c in data] == ["cfg-8e42", "cfg-1a2b"]
+
+
+def test_cli_config_prints_schema_to_stdout(service, capsys):
+    state, requests = service
+    state["body"] = {**CONFIG, "json_schema": SCHEMA}
+    res = _run_cli(["configs", "cfg-8e42"], capsys)
+    assert json.loads(res.out) == SCHEMA
+    assert "Invoices (cfg-8e42)" in res.err
+    assert "mode           robust" in res.err
+    assert str(requests[0].url) == "http://svc.test/v1/configs/cfg-8e42"
+
+
+def test_cli_config_schema_to_file(service, capsys, tmp_path):
+    state, _ = service
+    state["body"] = {**CONFIG, "json_schema": SCHEMA}
+    target = tmp_path / "schema.json"
+    _run_cli(["configs", "cfg-8e42", "-o", str(target)], capsys)
+    assert json.loads(target.read_text()) == SCHEMA
+
+
+def test_cli_config_without_schema(service, capsys):
+    state, _ = service
+    state["body"] = {**OLDER, "json_schema": None}
+    res = _run_cli(["configs", "cfg-1a2b"], capsys)
+    assert res.out == ""
+    assert "schema         none" in res.err
+
+
+def test_cli_config_json(service, capsys):
+    state, _ = service
+    state["body"] = {**CONFIG, "json_schema": SCHEMA}
+    data = json.loads(_run_cli(["configs", "cfg-8e42", "--json"], capsys).out)
+    assert data["config_id"] == "cfg-8e42" and data["json_schema"] == SCHEMA
+
+
+def test_cli_config_not_found(service, capsys):
+    state, _ = service
+    state.update(status=404, body={"detail": "Config not found: cfg-nope"})
+    with pytest.raises(SystemExit) as exc:
+        _run_cli(["configs", "cfg-nope"], capsys)
+    assert exc.value.code == 1
+    assert "cfg-nope" in capsys.readouterr().err
