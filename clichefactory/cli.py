@@ -575,6 +575,22 @@ def cmd_to_markdown_batch(args: argparse.Namespace) -> None:
         sys.exit(130)
 
 
+def cmd_skill(args: argparse.Namespace) -> None:
+    """Write the agent skill into a project, or print one surface's workflows."""
+    from clichefactory import agent_docs
+
+    if args.print_surface:
+        sys.stdout.write(agent_docs.render_workflows(args.print_surface))
+        return
+    for path in agent_docs.write_skill(args.dir):
+        print(f"Wrote {path}", file=sys.stderr)
+    print(
+        f"Claude Code picks the skill up from {args.dir} in this project; other agents "
+        "can be pointed at its SKILL.md.",
+        file=sys.stderr,
+    )
+
+
 def cmd_doctor(args: argparse.Namespace) -> None:
     """Check dependencies, system binaries, and configuration."""
     ok_count = 0
@@ -883,6 +899,28 @@ def build_parser() -> argparse.ArgumentParser:
     p_configs.add_argument("--api-key", dest="api_key", help="ClicheFactory service API key")
     p_configs.add_argument("--base-url", dest="base_url", help="Service base URL")
 
+    # --- skill ---
+    p_skill = subparsers.add_parser(
+        "skill",
+        help="Write the ClicheFactory skill for Claude Code and other coding agents into a project",
+        description=(
+            "Write the ClicheFactory agent skill (SKILL.md, rest.md, python.md) into a "
+            "project, so a coding agent knows how to call the API or this SDK. "
+            "Replaces an earlier copy."
+        ),
+    )
+    p_skill.add_argument(
+        "--dir",
+        default=".claude/skills/clichefactory-api",
+        help="Where to write it (default: .claude/skills/clichefactory-api, where Claude Code looks)",
+    )
+    p_skill.add_argument(
+        "--print",
+        dest="print_surface",
+        choices=["rest", "python", "mcp"],
+        help="Print the workflows for one surface instead of writing the skill",
+    )
+
     # --- doctor ---
     subparsers.add_parser("doctor", help="Check dependencies and configuration")
 
@@ -910,6 +948,7 @@ def main(argv: list[str] | None = None) -> None:
         "draft": cmd_draft,
         "balance": cmd_balance,
         "configs": cmd_configs,
+        "skill": cmd_skill,
         "doctor": cmd_doctor,
     }
 

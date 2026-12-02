@@ -1,0 +1,2297 @@
+{
+  "components": {
+    "schemas": {
+      "BalanceResponse": {
+        "properties": {
+          "balance_credits": {
+            "default": 0,
+            "description": "Credits left to spend.",
+            "title": "Balance Credits",
+            "type": "integer"
+          },
+          "balance_usd": {
+            "description": "Deprecated: the balance in USD. Use balance_credits.",
+            "title": "Balance Usd",
+            "type": "number"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Currency the account is billed in (EUR or USD); null until the first purchase.",
+            "title": "Currency"
+          },
+          "free_extraction_pages_remaining": {
+            "default": 0,
+            "description": "Free pages left. They are spent before any credits.",
+            "title": "Free Extraction Pages Remaining",
+            "type": "integer"
+          },
+          "low_balance_threshold_credits": {
+            "default": 0,
+            "description": "The account's low-balance threshold, in credits.",
+            "title": "Low Balance Threshold Credits",
+            "type": "integer"
+          },
+          "low_balance_threshold_usd": {
+            "description": "Deprecated: low_balance_threshold_credits in USD.",
+            "title": "Low Balance Threshold Usd",
+            "type": "number"
+          },
+          "pages_remaining": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PagesRemaining"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How many pages the balance (plus free pages) still buys, per operation and mode. Use it to check a batch fits before you start."
+          },
+          "tenant_id": {
+            "description": "The account the API key belongs to.",
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "balance_usd",
+          "low_balance_threshold_usd"
+        ],
+        "title": "BalanceResponse",
+        "type": "object"
+      },
+      "Body_extract_v1_extract_post": {
+        "properties": {
+          "allow_partial": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "true: a result that breaks the schema is returned with status \"partial\" and validation_errors (and billed). false or omitted: that is an error.",
+            "title": "Allow Partial"
+          },
+          "artifact_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ID of a model trained in the web app. It brings its own schema and mode, so the file is all you need to send.",
+            "title": "Artifact Id"
+          },
+          "config_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ID of a setup saved and published in the web app (cfg-...). It supplies the schema, mode, trained model and your model key; anything you also send here overrides it.",
+            "title": "Config Id"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "format": "binary",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Document file (PDF, image, DOCX, XLSX, XLS, CSV, EML, MSG, etc.), up to 50 MB. Send this or file_uri, not both.",
+            "title": "File"
+          },
+          "file_uri": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "s3:// URI of a file uploaded with POST /v1/uploads/presign, for files over 50 MB (up to 500 MB). Send this or file, not both.",
+            "title": "File Uri"
+          },
+          "llm_api_base": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional BYOK extraction LLM API base URL (self-hosted / proxy).",
+            "title": "Llm Api Base"
+          },
+          "llm_api_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "BYOK extraction LLM API key. Sending any non-empty value switches this request to BYOK billing rates.",
+            "title": "Llm Api Key"
+          },
+          "llm_max_tokens": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional max-tokens override for the BYOK extraction LLM.",
+            "title": "Llm Max Tokens"
+          },
+          "llm_num_retries": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional retry count for the BYOK extraction LLM.",
+            "title": "Llm Num Retries"
+          },
+          "llm_provider_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "BYOK extraction model in LiteLLM form (e.g. 'openai/gpt-4o-mini', 'gemini/gemini-2.0-flash', 'anthropic/claude-3-5-sonnet-latest'). Pair with llm_api_key to bill the call as BYOK.",
+            "title": "Llm Provider Model"
+          },
+          "llm_temperature": {
+            "anyOf": [
+              {
+                "maximum": 2.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional temperature override for the BYOK extraction LLM (0.0\u20132.0).",
+            "title": "Llm Temperature"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Omit for the default: parse the document, then extract (the most reliable). \"fast\": the file goes straight to a vision model, cheaper and quicker on simple documents. \"robust\": extract, then verify, for hard documents. \"trained\" / \"robust-trained\": use a model trained in the web app (needs artifact_id or a config_id that has one).",
+            "title": "Mode"
+          },
+          "ocr_api_base": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional BYOK OCR LLM API base URL.",
+            "title": "Ocr Api Base"
+          },
+          "ocr_api_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "BYOK OCR LLM API key. Independent from llm_api_key.",
+            "title": "Ocr Api Key"
+          },
+          "ocr_max_tokens": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional max-tokens override for the BYOK OCR LLM.",
+            "title": "Ocr Max Tokens"
+          },
+          "ocr_num_retries": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional retry count for the BYOK OCR LLM.",
+            "title": "Ocr Num Retries"
+          },
+          "ocr_provider_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "BYOK OCR model in LiteLLM form. Used by 'robust' / parser-LLM modes. Falls back to the extraction model when omitted.",
+            "title": "Ocr Provider Model"
+          },
+          "ocr_temperature": {
+            "anyOf": [
+              {
+                "maximum": 2.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional temperature override for the BYOK OCR LLM.",
+            "title": "Ocr Temperature"
+          },
+          "schema": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A JSON Schema, as a string, for the fields to extract. Required unless config_id or artifact_id is sent. Property types string, integer, number, boolean, array and object ($ref into $defs too), `required`, and a `description` per field, which the model reads. Enforced: `enum`, `pattern` (unanchored unless ^...$), minLength/maxLength, minimum/maximum. Other keywords are ignored. Fields not in `required` may come back null.",
+            "title": "Schema"
+          }
+        },
+        "title": "Body_extract_v1_extract_post",
+        "type": "object"
+      },
+      "Body_to_markdown_endpoint_v1_to_markdown_post": {
+        "properties": {
+          "conversion_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "'default' (or omitted): the full parsing pipeline, best for layout and tables. 'fast': the file goes straight to a vision model, quicker on simple documents.",
+            "title": "Conversion Mode"
+          },
+          "file": {
+            "description": "Document file (PDF, image, DOCX, XLSX, XLS, CSV, EML, MSG, etc.)",
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          },
+          "ocr_api_base": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional BYOK OCR LLM API base URL.",
+            "title": "Ocr Api Base"
+          },
+          "ocr_api_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "BYOK OCR LLM API key. Sending any non-empty value switches this request to BYOK billing rates.",
+            "title": "Ocr Api Key"
+          },
+          "ocr_max_tokens": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional max-tokens override for the BYOK OCR LLM.",
+            "title": "Ocr Max Tokens"
+          },
+          "ocr_num_retries": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional retry count for the BYOK OCR LLM.",
+            "title": "Ocr Num Retries"
+          },
+          "ocr_provider_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "BYOK OCR model in LiteLLM form (e.g. 'openai/gpt-4o-mini'). Pair with ocr_api_key to bill the call as BYOK.",
+            "title": "Ocr Provider Model"
+          },
+          "ocr_temperature": {
+            "anyOf": [
+              {
+                "maximum": 2.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional temperature override for the BYOK OCR LLM.",
+            "title": "Ocr Temperature"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_to_markdown_endpoint_v1_to_markdown_post",
+        "type": "object"
+      },
+      "ConfigDetailResponse": {
+        "description": "One saved config with its schema: what fields an extraction with it returns.",
+        "properties": {
+          "allow_partial": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether a result that breaks the schema comes back as status \"partial\" instead of an error. null: not set by the config.",
+            "title": "Allow Partial"
+          },
+          "artifact_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The trained model the config uses, if any.",
+            "title": "Artifact Id"
+          },
+          "config_id": {
+            "description": "The config's ID (cfg-...). Pass it as `config_id` to POST /v1/extract.",
+            "title": "Config Id",
+            "type": "string"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the config was first published.",
+            "title": "Created At"
+          },
+          "extraction_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The mode the config extracts with: null for the default, or \"fast\", \"robust\", \"trained\", \"robust-trained\".",
+            "title": "Extraction Mode"
+          },
+          "has_byok_key": {
+            "default": false,
+            "description": "Whether the config carries your own model key. The key itself is never returned. A config with one is billed at BYOK rates.",
+            "title": "Has Byok Key",
+            "type": "boolean"
+          },
+          "has_schema": {
+            "default": false,
+            "description": "Whether the config carries a schema. GET /v1/configs/{config_id} returns it.",
+            "title": "Has Schema",
+            "type": "boolean"
+          },
+          "json_schema": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The JSON Schema the config extracts, in the form POST /v1/extract takes as `schema`. null when the config has none (a trained model brings its own).",
+            "title": "Json Schema"
+          },
+          "max_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Max-tokens override for the extraction model, if set.",
+            "title": "Max Tokens"
+          },
+          "model_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The extraction model the config uses, in LiteLLM form, if it sets one.",
+            "title": "Model Name"
+          },
+          "name": {
+            "description": "The name given to the config in the web app.",
+            "title": "Name",
+            "type": "string"
+          },
+          "temperature": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Temperature override for the extraction model, if set.",
+            "title": "Temperature"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the config was last published.",
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "config_id",
+          "name"
+        ],
+        "title": "ConfigDetailResponse",
+        "type": "object"
+      },
+      "ConfigListResponse": {
+        "description": "The saved configs of the account the API key belongs to.",
+        "properties": {
+          "configs": {
+            "description": "Published configs, newest first. Revoked configs are left out.",
+            "items": {
+              "$ref": "#/components/schemas/ConfigResponse"
+            },
+            "title": "Configs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "configs"
+        ],
+        "title": "ConfigListResponse",
+        "type": "object"
+      },
+      "ConfigResponse": {
+        "description": "Public-safe view of a saved config (never exposes the BYOK secret).",
+        "properties": {
+          "allow_partial": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether a result that breaks the schema comes back as status \"partial\" instead of an error. null: not set by the config.",
+            "title": "Allow Partial"
+          },
+          "artifact_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The trained model the config uses, if any.",
+            "title": "Artifact Id"
+          },
+          "config_id": {
+            "description": "The config's ID (cfg-...). Pass it as `config_id` to POST /v1/extract.",
+            "title": "Config Id",
+            "type": "string"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the config was first published.",
+            "title": "Created At"
+          },
+          "extraction_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The mode the config extracts with: null for the default, or \"fast\", \"robust\", \"trained\", \"robust-trained\".",
+            "title": "Extraction Mode"
+          },
+          "has_byok_key": {
+            "default": false,
+            "description": "Whether the config carries your own model key. The key itself is never returned. A config with one is billed at BYOK rates.",
+            "title": "Has Byok Key",
+            "type": "boolean"
+          },
+          "has_schema": {
+            "default": false,
+            "description": "Whether the config carries a schema. GET /v1/configs/{config_id} returns it.",
+            "title": "Has Schema",
+            "type": "boolean"
+          },
+          "max_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Max-tokens override for the extraction model, if set.",
+            "title": "Max Tokens"
+          },
+          "model_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The extraction model the config uses, in LiteLLM form, if it sets one.",
+            "title": "Model Name"
+          },
+          "name": {
+            "description": "The name given to the config in the web app.",
+            "title": "Name",
+            "type": "string"
+          },
+          "temperature": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Temperature override for the extraction model, if set.",
+            "title": "Temperature"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the config was last published.",
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "config_id",
+          "name"
+        ],
+        "title": "ConfigResponse",
+        "type": "object"
+      },
+      "ExtractionPagesRemaining": {
+        "description": "One entry per billed extraction mode. ``trained`` bills as ``balanced``\nand ``robust-trained`` as ``robust`` (see ``_resolve_extraction_mode``).",
+        "properties": {
+          "balanced": {
+            "$ref": "#/components/schemas/PagesRemainingItem",
+            "description": "Extraction with no mode (the default) or mode \"trained\"."
+          },
+          "fast": {
+            "$ref": "#/components/schemas/PagesRemainingItem",
+            "description": "Extraction with mode \"fast\"."
+          },
+          "robust": {
+            "$ref": "#/components/schemas/PagesRemainingItem",
+            "description": "Extraction with mode \"robust\" or \"robust-trained\"."
+          }
+        },
+        "required": [
+          "fast",
+          "balanced",
+          "robust"
+        ],
+        "title": "ExtractionPagesRemaining",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "InferenceConfig": {
+        "additionalProperties": true,
+        "description": "Configuration for the inference endpoint.",
+        "properties": {
+          "allow_partial": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When True, return raw data with validation errors instead of raising on Pydantic failure.",
+            "title": "Allow Partial"
+          },
+          "extraction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModelEndpointPayload"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nested extraction model config (preferred BYOK shape)."
+          },
+          "extraction_mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "fast",
+                  "trained",
+                  "robust",
+                  "robust-trained",
+                  "legacy",
+                  "one-shot",
+                  "two-step",
+                  "three-step"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Extraction pipeline: fast (file->LLM), trained (OCR then trained extractor), robust (OCR+extract+verify), robust-trained (OCR+trained verified extractor), legacy (OCR then generic LLM extract \u2014 old default). Default (None) = OCR then untrained BaseExtractor with ChainOfThought. Legacy names (one-shot, two-step, three-step) are accepted for backward compatibility.",
+            "title": "Extraction Mode"
+          },
+          "llm_api_base": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional API base URL for self-hosted providers.",
+            "title": "Llm Api Base"
+          },
+          "llm_api_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The API key to be used for the LLM model. If not provided, the API key will be read from the environment variable 'LLM_API_KEY'.",
+            "title": "Llm Api Key"
+          },
+          "llm_max_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The maximum number of tokens to be used for the inference",
+            "title": "Llm Max Tokens"
+          },
+          "llm_model_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The name of the LLM model to be used for the inference",
+            "title": "Llm Model Name"
+          },
+          "llm_num_retries": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Number of retries for DSPy/LiteLLM calls.",
+            "title": "Llm Num Retries"
+          },
+          "ocr": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModelEndpointPayload"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nested OCR model config (optional; falls back to extraction)."
+          },
+          "parser": {
+            "anyOf": [
+              {
+                "enum": [
+                  "default",
+                  "docling",
+                  "docling-vlm",
+                  "ocr-llm"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "User-facing parser alias for PDF/image parsing (default -> per-page OCR LLM, etc.).",
+            "title": "Parser"
+          },
+          "parsing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ParsingPayload"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Fine-grained parsing options (pdf_ocr_engine, pdf_image_parser, image_parser, etc.)."
+          },
+          "temperature": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The temperature to be used for the inference. If not provided, the temperature will be set to 0.5.",
+            "title": "Temperature"
+          }
+        },
+        "title": "InferenceConfig",
+        "type": "object"
+      },
+      "ModelDraftNote": {
+        "properties": {
+          "field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "'Model.field' the note is about, or null for the model as a whole.",
+            "title": "Field"
+          },
+          "kind": {
+            "description": "assumption: a choice the draft made for you. ambiguity: the description allowed more than one reading. unsupported: something asked for that a schema cannot express. check: worth verifying on a real document.",
+            "enum": [
+              "assumption",
+              "ambiguity",
+              "unsupported",
+              "check"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "message": {
+            "description": "The note itself, in `language`.",
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "message"
+        ],
+        "title": "ModelDraftNote",
+        "type": "object"
+      },
+      "ModelDraftRequest": {
+        "additionalProperties": false,
+        "description": "Request to draft an extraction model from a plain-language description.",
+        "properties": {
+          "config": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InferenceConfig"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only to draft on your own model and key (BYOK): config.extraction.provider_model and config.extraction.api_key. Omit it to use ClicheFactory's model."
+          },
+          "current_model": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The `model` from an earlier draft, to change it instead of starting over. Each call is independent, so send the latest model back each time.",
+            "title": "Current Model"
+          },
+          "description": {
+            "description": "What the user wants extracted, in their own words and language. With current_model, the change they want made to it.",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Description",
+            "type": "string"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z]{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ISO 639-1 code for the summary and notes; detected from the description when omitted.",
+            "title": "Language"
+          }
+        },
+        "required": [
+          "description"
+        ],
+        "title": "ModelDraftRequest",
+        "type": "object"
+      },
+      "ModelDraftResponse": {
+        "properties": {
+          "credits_used": {
+            "default": 0,
+            "description": "Credits this draft cost. 0 when a free extraction page paid for it.",
+            "title": "Credits Used",
+            "type": "integer"
+          },
+          "json_schema": {
+            "additionalProperties": true,
+            "description": "The same model as a JSON Schema, ready to pass as `schema` to POST /v1/extract. Field descriptions are kept, since they guide the extraction.",
+            "title": "Json Schema",
+            "type": "object"
+          },
+          "language": {
+            "default": "en",
+            "description": "Language of summary and notes. 'en' when the user's language could not be served (the translation step failed), even if they wrote in another language.",
+            "title": "Language",
+            "type": "string"
+          },
+          "model": {
+            "additionalProperties": true,
+            "description": "The draft in ClicheFactory's editor format. Send it back as current_model to change it; use json_schema to extract.",
+            "title": "Model",
+            "type": "object"
+          },
+          "notes": {
+            "description": "Points for the user to review, in `language`.",
+            "items": {
+              "$ref": "#/components/schemas/ModelDraftNote"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "summary": {
+            "default": "",
+            "description": "What the model captures, in `language`.",
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model"
+        ],
+        "title": "ModelDraftResponse",
+        "type": "object"
+      },
+      "ModelEndpointPayload": {
+        "additionalProperties": true,
+        "description": "Your own model and provider key (BYOK) for one step of the pipeline.",
+        "properties": {
+          "api_base": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Base URL of an OpenAI-compatible endpoint, for a self-hosted or proxied model.",
+            "title": "Api Base"
+          },
+          "api_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Your API key for that provider. A call that uses it is billed at the BYOK rate.",
+            "title": "Api Key"
+          },
+          "max_tokens": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Most tokens the model may return. Server default when omitted.",
+            "title": "Max Tokens"
+          },
+          "num_retries": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Retries of a failed call to the provider. Server default when omitted.",
+            "title": "Num Retries"
+          },
+          "provider_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Model as \"provider/name\", e.g. \"gemini/gemini-2.5-flash\" or \"openai/gpt-4o\".",
+            "title": "Provider Model"
+          },
+          "temperature": {
+            "anyOf": [
+              {
+                "maximum": 2.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Sampling temperature, 0 to 2. Server default when omitted.",
+            "title": "Temperature"
+          }
+        },
+        "title": "ModelEndpointPayload",
+        "type": "object"
+      },
+      "PagesRemaining": {
+        "description": "The balance expressed as pages, per mode and billing type.\n\nBilling is per page, so this is as far as the server can go: how many\ncalls those pages make depends on the caller's documents.",
+        "properties": {
+          "extract": {
+            "$ref": "#/components/schemas/ExtractionPagesRemaining",
+            "description": "Extraction on ClicheFactory's models, per mode."
+          },
+          "extract_byok": {
+            "$ref": "#/components/schemas/ExtractionPagesRemaining",
+            "description": "Extraction on your own model key (BYOK), per mode."
+          },
+          "to_markdown": {
+            "$ref": "#/components/schemas/PagesRemainingItem",
+            "description": "To-markdown on ClicheFactory's models."
+          },
+          "to_markdown_byok": {
+            "$ref": "#/components/schemas/PagesRemainingItem",
+            "description": "To-markdown on your own model key (BYOK)."
+          }
+        },
+        "required": [
+          "extract",
+          "extract_byok",
+          "to_markdown",
+          "to_markdown_byok"
+        ],
+        "title": "PagesRemaining",
+        "type": "object"
+      },
+      "PagesRemainingItem": {
+        "description": "What the balance buys at one per-page rate.",
+        "properties": {
+          "credits_per_page": {
+            "description": "Credits charged per page at this rate, from the active billing config.",
+            "title": "Credits Per Page",
+            "type": "integer"
+          },
+          "pages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whole pages the balance still buys at this rate, including any free extraction pages. Null when credits_per_page is 0.",
+            "title": "Pages"
+          }
+        },
+        "required": [
+          "credits_per_page"
+        ],
+        "title": "PagesRemainingItem",
+        "type": "object"
+      },
+      "ParsingPayload": {
+        "additionalProperties": true,
+        "description": "Fine-grained parsing options. Omit them all to get the server's defaults,\nwhich suit most documents.",
+        "properties": {
+          "image_parser": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pytesseract",
+                  "rapidocr",
+                  "docling",
+                  "ocr_llm"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Parser for image files. Default pytesseract.",
+            "title": "Image Parser"
+          },
+          "image_parser_fallback": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Fall back to the vision model when the image parser fails. Default true.",
+            "title": "Image Parser Fallback"
+          },
+          "image_parser_lang": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "OCR language(s) for images in Tesseract form, e.g. \"eng\" or \"deu+eng\". Default \"eng\".",
+            "title": "Image Parser Lang"
+          },
+          "pdf_fallback_to_ocr_llm": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Fall back to the vision model when structured PDF parsing fails or returns little text. Default true.",
+            "title": "Pdf Fallback To Ocr Llm"
+          },
+          "pdf_image_parser": {
+            "anyOf": [
+              {
+                "enum": [
+                  "docling",
+                  "docling_vlm",
+                  "ocr_llm",
+                  "yolo_per_partes"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How scanned PDF pages are read: ocr_llm (a vision model; the default), docling or docling_vlm.",
+            "title": "Pdf Image Parser"
+          },
+          "pdf_ocr_engine": {
+            "anyOf": [
+              {
+                "enum": [
+                  "tesseract",
+                  "rapidocr",
+                  "easyocr"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "OCR engine for PDF pages. Default tesseract.",
+            "title": "Pdf Ocr Engine"
+          },
+          "pdf_ocr_lang": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "OCR language(s) for PDFs in Tesseract form, e.g. \"eng\" or \"deu+eng\". Default \"eng\".",
+            "title": "Pdf Ocr Lang"
+          },
+          "pdf_structured_fallback_to_image": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Retry a PDF as scanned images when structured parsing fails. Default false.",
+            "title": "Pdf Structured Fallback To Image"
+          },
+          "use_ocr_llm_body": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Read body text with the vision model in page-by-page strategies. Default true.",
+            "title": "Use Ocr Llm Body"
+          }
+        },
+        "title": "ParsingPayload",
+        "type": "object"
+      },
+      "PresignUploadRequest": {
+        "additionalProperties": false,
+        "description": "Request to generate a presigned PUT URL for a file upload.",
+        "properties": {
+          "content_length": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "File size in bytes (for validation)",
+            "title": "Content Length"
+          },
+          "content_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "MIME type. Derived from the filename when omitted.",
+            "title": "Content Type"
+          },
+          "document_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Your ID for this document. The server generates one when omitted.",
+            "title": "Document Id"
+          },
+          "filename": {
+            "description": "The file's name with its extension (e.g. invoice.pdf); the extension decides how it is read.",
+            "title": "Filename",
+            "type": "string"
+          },
+          "upload_kind": {
+            "description": "Use \"document\" for a file to convert or extract from. The training kinds are for the web app.",
+            "enum": [
+              "document",
+              "training_input",
+              "training_ground_truth"
+            ],
+            "title": "Upload Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "upload_kind",
+          "filename"
+        ],
+        "title": "PresignUploadRequest",
+        "type": "object"
+      },
+      "PresignUploadResponse": {
+        "description": "Response containing the presigned upload URL and canonical file URI.",
+        "properties": {
+          "document_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Document ID (for document kind)",
+            "title": "Document Id"
+          },
+          "expires_in_s": {
+            "default": 3600,
+            "description": "Seconds until upload_url stops working.",
+            "title": "Expires In S",
+            "type": "integer"
+          },
+          "file_uri": {
+            "description": "s3:// URI of the uploaded file. Once the PUT has succeeded, pass it as file_uri to POST /v1/extract or POST /v1/ocr/to-markdown.",
+            "title": "File Uri",
+            "type": "string"
+          },
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Headers to send with the PUT, exactly as given.",
+            "title": "Headers",
+            "type": "object"
+          },
+          "method": {
+            "default": "PUT",
+            "description": "The HTTP method for upload_url: always PUT.",
+            "title": "Method",
+            "type": "string"
+          },
+          "upload_url": {
+            "description": "Send the file's bytes here with an HTTP PUT, no API key. Expires after expires_in_s.",
+            "title": "Upload Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "upload_url",
+          "file_uri"
+        ],
+        "title": "PresignUploadResponse",
+        "type": "object"
+      },
+      "PublicCostInfo": {
+        "description": "Credits-based cost info returned to public API callers.",
+        "properties": {
+          "balance_remaining": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Tenant credit balance remaining after this extraction was billed. Null for admin/service callers that bypass billing. Poll this to build client-side low-balance safety guards without a separate call to GET /v1/billing/balance.",
+            "title": "Balance Remaining"
+          },
+          "credits_per_page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Credits per page at the mode and billing type (full-service or BYOK) this extraction was charged at.",
+            "title": "Credits Per Page"
+          },
+          "credits_used": {
+            "description": "Credits consumed for this extraction. Partial results (schema validation failed but raw data was returned with validation_errors) still consume OCR + LLM work and are billed identically to successful extractions.",
+            "title": "Credits Used",
+            "type": "integer"
+          },
+          "pages": {
+            "description": "Number of document pages processed",
+            "title": "Pages",
+            "type": "integer"
+          },
+          "pages_remaining": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pages the remaining balance, plus any free extraction pages, still buys at this same mode and billing type. Null for admin/service callers, and when credits_per_page is 0. GET /v1/billing/balance returns it for every mode.",
+            "title": "Pages Remaining"
+          }
+        },
+        "required": [
+          "credits_used",
+          "pages"
+        ],
+        "title": "PublicCostInfo",
+        "type": "object"
+      },
+      "PublicExtractResponse": {
+        "description": "Simplified extraction response for the public API.",
+        "properties": {
+          "cost": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicCostInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Credits consumed and pages processed"
+          },
+          "result": {
+            "additionalProperties": true,
+            "description": "Extracted structured data matching the provided schema",
+            "title": "Result",
+            "type": "object"
+          },
+          "status": {
+            "description": "'success' (schema-valid) or 'partial' (validation failed; credits still consumed)",
+            "title": "Status",
+            "type": "string"
+          },
+          "validation_errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Per-field validation errors when extraction is partial",
+            "title": "Validation Errors"
+          }
+        },
+        "required": [
+          "status",
+          "result"
+        ],
+        "title": "PublicExtractResponse",
+        "type": "object"
+      },
+      "PublicToMarkdownResponse": {
+        "description": "Simplified to-markdown response for the public API.",
+        "properties": {
+          "markdown": {
+            "description": "Document content as markdown",
+            "title": "Markdown",
+            "type": "string"
+          },
+          "meta": {
+            "additionalProperties": true,
+            "description": "Parser metadata",
+            "title": "Meta",
+            "type": "object"
+          },
+          "plain_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Document content as plain text",
+            "title": "Plain Text"
+          }
+        },
+        "required": [
+          "markdown"
+        ],
+        "title": "PublicToMarkdownResponse",
+        "type": "object"
+      },
+      "ToMarkdownRequest": {
+        "additionalProperties": false,
+        "description": "Request for OCR / to-markdown conversion.",
+        "properties": {
+          "file_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Original filename (used for MIME detection). Inferred from file_uri if omitted.",
+            "title": "File Name"
+          },
+          "file_uri": {
+            "description": "The file_uri from POST /v1/uploads/presign, after the file was PUT there.",
+            "title": "File Uri",
+            "type": "string"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "fast",
+                  "default"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "'default' (or omitted): the full parsing pipeline, best for layout and tables. 'fast': the file goes straight to a vision model, quicker on simple documents.",
+            "title": "Mode"
+          },
+          "ocr": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModelEndpointPayload"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Your own vision model and key (BYOK) for reading the document."
+          },
+          "parsing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ParsingPayload"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Fine-grained parsing options (pdf_ocr_engine, image_parser, etc.)."
+          }
+        },
+        "required": [
+          "file_uri"
+        ],
+        "title": "ToMarkdownRequest",
+        "type": "object"
+      },
+      "ToMarkdownResponse": {
+        "description": "Response for OCR / to-markdown conversion.",
+        "properties": {
+          "markdown": {
+            "description": "Extracted markdown text",
+            "title": "Markdown",
+            "type": "string"
+          },
+          "meta": {
+            "additionalProperties": true,
+            "description": "Parser metadata (mode, parser, etc.)",
+            "title": "Meta",
+            "type": "object"
+          },
+          "plain_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Plain text (without markdown formatting)",
+            "title": "Plain Text"
+          },
+          "status": {
+            "default": "success",
+            "description": "Always \"success\"; failures are HTTP errors.",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "markdown"
+        ],
+        "title": "ToMarkdownResponse",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "APIKeyHeader": {
+        "description": "Your ClicheFactory API key (cliche-...), created in the web app under Settings \u2192 API Keys.",
+        "in": "header",
+        "name": "X-API-KEY",
+        "type": "apiKey"
+      }
+    }
+  },
+  "info": {
+    "description": "Structured data from documents: send a file and a JSON Schema, get JSON back.\n\n**Authentication.** Every request carries the `X-API-KEY` header. Keys are\ncreated in the web app at https://clichefactory.com (Settings \u2192 API Keys).\n\n**Start here.**\n- `POST /v1/extract`: one call, a file and a schema in, the data out.\n- `POST /v1/models/draft`: no schema yet? Describe the fields in plain words\n  and get one, plus notes on what to check.\n- `GET /v1/configs`: setups saved in the web app. Pass one's `config_id` to\n  `POST /v1/extract` instead of a schema.\n- `POST /v1/to-markdown`: read a document as markdown.\n- `GET /v1/billing/balance`: credits and pages left. Check it before a large batch.\n\n**Files over 50 MB** (up to 500 MB). `POST /v1/uploads/presign`, `PUT` the\nbytes to the returned `upload_url` with the returned `headers`, then pass the\nreturned `file_uri` to `POST /v1/extract` (in place of `file`) or to\n`POST /v1/ocr/to-markdown`. For larger files, use the Python SDK\n(`pip install clichefactory`), which uploads and splits them for you.\n\n**Errors** are JSON with a `detail` field: `401` missing or invalid key, `403`\nnot enough credits (or a resource that is not yours), `422` invalid request,\n`429` rate limited (wait for `Retry-After` seconds and retry).\n\n**Retries.** Calls that run or bill something accept an `Idempotency-Key`\nheader. Repeating a call with the same key within 24 hours returns the first\nresponse again instead of running, and billing, a second time.\n",
+    "title": "ClicheFactory API",
+    "version": "1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/v1/billing/balance": {
+      "get": {
+        "description": "The balance of the account the API key belongs to, and what it still buys.\n\n`pages_remaining` turns the balance (plus free pages) into pages per\noperation and mode, so you can check that a batch fits before starting it\nwithout knowing the prices. Not billed.",
+        "operationId": "get_own_billing_balance_v1_billing_balance_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BalanceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Missing or invalid `X-API-KEY`."
+          },
+          "429": {
+            "description": "Rate limited. Wait for the number of seconds in the `Retry-After` header and retry."
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Get the credits and pages left",
+        "tags": [
+          "Billing"
+        ]
+      }
+    },
+    "/v1/configs": {
+      "get": {
+        "description": "The configs saved and published in the web app for the account the API key\nbelongs to, newest first.\n\nA config bundles a schema, a mode, a trained model and your model key under\none `config_id`; pass that ID to `POST /v1/extract` instead of sending them.\nThis list leaves the schemas out: `GET /v1/configs/{config_id}` returns one\nconfig with its schema. Your model key is never returned. Not billed.",
+        "operationId": "list_own_configs_v1_configs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Missing or invalid `X-API-KEY`."
+          },
+          "429": {
+            "description": "Rate limited. Wait for the number of seconds in the `Retry-After` header and retry."
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "List your saved configs",
+        "tags": [
+          "Configs"
+        ]
+      }
+    },
+    "/v1/configs/{config_id}": {
+      "get": {
+        "description": "One saved config with its `json_schema`, so you can see which fields\n`POST /v1/extract` returns with it before you extract.\n\nYour model key is never returned; `has_byok_key` says whether the config has\none. Not billed.",
+        "operationId": "get_own_config_v1_configs__config_id__get",
+        "parameters": [
+          {
+            "description": "The config's ID (cfg-...), from GET /v1/configs.",
+            "in": "path",
+            "name": "config_id",
+            "required": true,
+            "schema": {
+              "description": "The config's ID (cfg-...), from GET /v1/configs.",
+              "title": "Config Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Missing or invalid `X-API-KEY`."
+          },
+          "404": {
+            "description": "No published config with this ID in your account."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Rate limited. Wait for the number of seconds in the `Retry-After` header and retry."
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Get a saved config and its schema",
+        "tags": [
+          "Configs"
+        ]
+      }
+    },
+    "/v1/extract": {
+      "post": {
+        "description": "Send a document and a JSON Schema as multipart/form-data; get the fields as JSON in `result`.\n\nSend the document as `file` (up to 50 MB), or upload it first and send `file_uri`: `POST /v1/uploads/presign`, `PUT` the bytes to the returned `upload_url`, then pass the returned `file_uri` here (up to 500 MB). Exactly one of the two.\n\nInstead of `schema` you can send `config_id`, a setup saved in the web app (schema, mode, trained model and model key together). Values you also send override the config's.\n\nNo schema yet? `POST /v1/models/draft` writes one from a description.\n\nBilled per page at the rate for the mode; `cost` in the response says what this call cost and what is left. With `allow_partial`, a result that breaks the schema comes back as `status: \"partial\"` with `validation_errors`, and is billed like a success; without it, that is an error. Larger files: split them, or use the Python SDK, which splits them for you.",
+        "operationId": "extract_v1_extract_post",
+        "parameters": [
+          {
+            "description": "Optional. A unique string per logical request, e.g. a UUID. Repeating the request with the same key within 24 hours returns the first response instead of running, and billing, it again. A repeat while the first is still running gets 409; the same key with a different request gets 422.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional. A unique string per logical request, e.g. a UUID. Repeating the request with the same key within 24 hours returns the first response instead of running, and billing, it again. A repeat while the first is still running gets 409; the same key with a different request gets 422.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_extract_v1_extract_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicExtractResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "Bad request: both or neither of file and file_uri; file_uri not an s3:// URI; no schema, config_id or artifact_id; an invalid schema; or an empty, unsupported or too large file (50 MB as file, 500 MB as file_uri)."
+          },
+          "401": {
+            "description": "Missing or invalid `X-API-KEY`."
+          },
+          "403": {
+            "description": "Not enough credits (see `GET /v1/billing/balance`), or a file_uri outside your account's storage."
+          },
+          "404": {
+            "description": "Nothing was uploaded to file_uri (yet)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Rate limited. Wait for the number of seconds in the `Retry-After` header and retry."
+          },
+          "500": {
+            "description": "Extraction failed. Not billed."
+          },
+          "502": {
+            "description": "Storage failure. Not billed; retry."
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Extract structured data from a document",
+        "tags": [
+          "Extraction"
+        ]
+      }
+    },
+    "/v1/models/draft": {
+      "post": {
+        "description": "Say what you want from your documents, in any language; get a schema back.\n\nReturns `json_schema`, ready to pass as `schema` to `POST /v1/extract`, and\n`notes` on what the draft assumed or could not express. Read the notes\nbefore a large batch.\n\nTo change a draft, send its `model` back as `current_model` with the change\nin `description`. Each call is independent, so a back-and-forth is a series\nof calls with the latest model sent each time.\n\nBilled as one flat charge per draft (a free page, if any are left). A\ndescription that cannot be turned into a valid schema returns 422 with the\nproblems, and is not billed. 502 means the model provider failed: retry.",
+        "operationId": "draft_extraction_model_v1_models_draft_post",
+        "parameters": [
+          {
+            "description": "Optional. A unique string per logical request, e.g. a UUID. Repeating the request with the same key within 24 hours returns the first response instead of running, and billing, it again. A repeat while the first is still running gets 409; the same key with a different request gets 422.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional. A unique string per logical request, e.g. a UUID. Repeating the request with the same key within 24 hours returns the first response instead of running, and billing, it again. A repeat while the first is still running gets 409; the same key with a different request gets 422.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModelDraftRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelDraftResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Missing or invalid `X-API-KEY`."
+          },
+          "403": {
+            "description": "Not enough credits. See `GET /v1/billing/balance`."
+          },
+          "422": {
+            "description": "An invalid request, or a description that could not be turned into a valid schema: `detail.problems` lists why. Not billed; describe the fields more concretely and try again."
+          },
+          "429": {
+            "description": "Rate limited. Wait for the number of seconds in the `Retry-After` header and retry."
+          },
+          "502": {
+            "description": "The model provider failed. Not billed; retry."
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Draft an extraction schema from a plain-language description",
+        "tags": [
+          "Extraction"
+        ]
+      }
+    },
+    "/v1/ocr/to-markdown": {
+      "post": {
+        "description": "The by-reference form of `POST /v1/to-markdown`, for files over its 50 MB limit.\n\nUpload the file first: `POST /v1/uploads/presign`, then `PUT` the bytes to\nthe returned `upload_url` with the returned `headers`. Then send the\nreturned `file_uri` here (files up to 500 MB). Billed per page, like\n`POST /v1/to-markdown`.",
+        "operationId": "ocr_to_markdown_v1_ocr_to_markdown_post",
+        "parameters": [
+          {
+            "description": "Optional. A unique string per logical request, e.g. a UUID. Repeating the request with the same key within 24 hours returns the first response instead of running, and billing, it again. A repeat while the first is still running gets 409; the same key with a different request gets 422.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional. A unique string per logical request, e.g. a UUID. Repeating the request with the same key within 24 hours returns the first response instead of running, and billing, it again. A repeat while the first is still running gets 409; the same key with a different request gets 422.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToMarkdownRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToMarkdownResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "file_uri is not an s3:// URI from POST /v1/uploads/presign, or the file is empty, unsupported or over 500 MB."
+          },
+          "401": {
+            "description": "Missing or invalid `X-API-KEY`."
+          },
+          "403": {
+            "description": "Not enough credits (see `GET /v1/billing/balance`), or a file_uri outside your account's storage."
+          },
+          "404": {
+            "description": "Nothing was uploaded to file_uri (yet)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Rate limited. Wait for the number of seconds in the `Retry-After` header and retry."
+          },
+          "500": {
+            "description": "Conversion failed. Not billed."
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Convert an uploaded file to markdown",
+        "tags": [
+          "Large files"
+        ]
+      }
+    },
+    "/v1/to-markdown": {
+      "post": {
+        "description": "Send a document as multipart/form-data; get its content as markdown. Useful to see what a document says before writing a schema. Billed per page. Files up to 50 MB; for larger ones see `POST /v1/uploads/presign`.",
+        "operationId": "to_markdown_endpoint_v1_to_markdown_post",
+        "parameters": [
+          {
+            "description": "Optional. A unique string per logical request, e.g. a UUID. Repeating the request with the same key within 24 hours returns the first response instead of running, and billing, it again. A repeat while the first is still running gets 409; the same key with a different request gets 422.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional. A unique string per logical request, e.g. a UUID. Repeating the request with the same key within 24 hours returns the first response instead of running, and billing, it again. A repeat while the first is still running gets 409; the same key with a different request gets 422.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_to_markdown_endpoint_v1_to_markdown_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicToMarkdownResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "Bad request: an empty, unsupported or over-50 MB file."
+          },
+          "401": {
+            "description": "Missing or invalid `X-API-KEY`."
+          },
+          "403": {
+            "description": "Not enough credits. See `GET /v1/billing/balance`."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Rate limited. Wait for the number of seconds in the `Retry-After` header and retry."
+          },
+          "500": {
+            "description": "Conversion failed. Not billed."
+          },
+          "502": {
+            "description": "Storage failure. Not billed; retry."
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Convert a document to markdown",
+        "tags": [
+          "Markdown"
+        ]
+      }
+    },
+    "/v1/uploads/presign": {
+      "post": {
+        "description": "For files over the 50 MB limit of `POST /v1/extract` and `POST /v1/to-markdown`.\n\nSend `upload_kind: \"document\"` and the `filename`. `PUT` the file's bytes to\nthe returned `upload_url` (no API key) with every header in `headers`,\nexactly as given: the URL's signature covers them. Then pass the\nreturned `file_uri` to `POST /v1/extract` (as the `file_uri` form field) to\nextract from it, or to `POST /v1/ocr/to-markdown` to convert it. Files up\nto 500 MB. Not billed.\n\nThe URL expires after `expires_in_s` seconds (an hour). A repeat with the\nsame `Idempotency-Key` returns the same URL, so after a long delay ask again\nwith a new key.",
+        "operationId": "presign_upload_v1_uploads_presign_post",
+        "parameters": [
+          {
+            "description": "Optional. A unique string per logical request, e.g. a UUID. Repeating the request with the same key within 24 hours returns the first response instead of running, and billing, it again. A repeat while the first is still running gets 409; the same key with a different request gets 422.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional. A unique string per logical request, e.g. a UUID. Repeating the request with the same key within 24 hours returns the first response instead of running, and billing, it again. A repeat while the first is still running gets 409; the same key with a different request gets 422.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PresignUploadRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PresignUploadResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Missing or invalid `X-API-KEY`."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Rate limited. Wait for the number of seconds in the `Retry-After` header and retry."
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Get a URL to upload a large file to",
+        "tags": [
+          "Large files"
+        ]
+      }
+    }
+  },
+  "servers": [
+    {
+      "url": "https://api.clichefactory.com"
+    }
+  ],
+  "tags": [
+    {
+      "description": "Structured data from documents, and drafting the schema for it.",
+      "name": "Extraction"
+    },
+    {
+      "description": "Setups saved in the web app (schema, mode, trained model and model key), used by ID.",
+      "name": "Configs"
+    },
+    {
+      "description": "Documents as markdown.",
+      "name": "Markdown"
+    },
+    {
+      "description": "Upload a file straight to storage, then extract from it or convert it by reference.",
+      "name": "Large files"
+    },
+    {
+      "description": "Credits and pages left.",
+      "name": "Billing"
+    }
+  ]
+}
