@@ -189,6 +189,22 @@ clichefactory draft "also the VAT number" --refine model.json -o schema.json --s
 clichefactory extract invoice.pdf --schema schema.json
 ```
 
+## Coding agents
+
+Using Claude Code or another coding agent to integrate ClicheFactory? Give it
+the skill, which tells it how to call the API or this SDK (drafting a schema,
+saved configs, batches and emails, what to do when an extraction fails):
+
+```bash
+clichefactory skill        # writes .claude/skills/clichefactory-api/ in this project
+```
+
+`--dir` writes it elsewhere, for agents that look in another place. The same
+skill is in this repository under [`skills/clichefactory-api/`](skills/clichefactory-api/).
+It is generated from `clichefactory/agent_docs/`, the one source for what
+agents read about ClicheFactory: the same workflows are in
+[llms.txt](https://clichefactory.com/llms.txt) and the MCP server's skills.
+
 ## Extraction modes
 
 | Mode | Local | Service | Description |

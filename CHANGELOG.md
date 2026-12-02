@@ -2,6 +2,33 @@
 
 All notable changes to `clichefactory` are documented in this file.
 
+## [0.13.0] — 2026-12-02
+
+### Added
+
+- **Agent docs, written once** (`clichefactory.agent_docs`). The workflows an
+  agent follows (draft a schema then extract, a saved config for production,
+  batches and emails, what to do when an extraction fails) and the shared
+  reference (how schemas behave, which files are read) are Markdown in the
+  package. They name operations instead of spelling calls, and `render()`
+  writes them for one surface: REST, this SDK, or the MCP server's tools.
+  Emio's `llms.txt` and clichefactory-mcp's skill files are generated from
+  them, each with a test that fails when its copy is stale.
+  ([#18](https://github.com/ClicheFactory/clichefactory-sdk/issues/18))
+- **Checked against what exists.** `check_rest(openapi)` checks every
+  endpoint, parameter and response field the docs name, and every `curl`
+  example, against FactoryServer's public OpenAPI schema; `check_python()`
+  checks the SDK calls and the Python examples' arguments against this
+  package; `check_mcp(tools)` checks the MCP tools. A workflow cannot name a
+  parameter that does not exist.
+- **A skill for coding agents:** `clichefactory skill` writes
+  `.claude/skills/clichefactory-api/` (`SKILL.md`, `rest.md`, `python.md`)
+  into a project, so Claude Code or another agent knows how to call the API or
+  the SDK. It is what REST and Python users get in place of the MCP server's
+  tool descriptions. `--dir` writes it elsewhere; `--print rest|python|mcp`
+  prints one surface's workflows. The same skill is in this repo under
+  `skills/clichefactory-api/`.
+
 ## [0.12.0] — 2026-12-02
 
 ### Added
