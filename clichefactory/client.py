@@ -15,6 +15,8 @@ from clichefactory.errors import (
 )
 from clichefactory.types import (
     Balance,
+    Config,
+    ConfigDetail,
     ModelDraft,
     Endpoint,
     ParsingOptions,
@@ -416,6 +418,52 @@ class Client:
         from clichefactory._utils import run_sync
 
         return run_sync(self.balance_async())
+
+    async def configs_async(self) -> list[Config]:
+        """The configs saved and published in the web app for this API key's account.
+
+        Newest publish first; revoked configs are left out. Pass a config's
+        ``config_id`` to ``extract(..., config_id=...)``. The list has no
+        schemas (``config(config_id)`` returns one) and never a model key.
+        Service mode only.
+        """
+        from clichefactory._service import service_list_configs
+
+        api_key = self.require_service_auth()
+        data = await service_list_configs(base_url=self._base_url, api_key=api_key)
+        return [Config.model_validate(c) for c in data]
+
+    def configs(self) -> list[Config]:
+        from clichefactory._utils import run_sync
+
+        return run_sync(self.configs_async())
+
+    async def config_async(self, config_id: str) -> ConfigDetail:
+        """One saved config of this API key's account, with its ``json_schema``.
+
+        Raises ``NotFoundError`` (code ``config.not_found``) for an unknown or
+        revoked ID, or one from another account. Service mode only.
+        """
+        from clichefactory._service import service_get_config
+
+        if not isinstance(config_id, str) or not config_id.strip():
+            raise ConfigurationError(
+                ErrorInfo(
+                    code="config.invalid_id",
+                    message="config_id must be a non-empty string (cfg-...).",
+                    hint="List your configs and their IDs with client.configs().",
+                )
+            )
+        api_key = self.require_service_auth()
+        data = await service_get_config(
+            base_url=self._base_url, api_key=api_key, config_id=config_id.strip()
+        )
+        return ConfigDetail.model_validate(data)
+
+    def config(self, config_id: str) -> ConfigDetail:
+        from clichefactory._utils import run_sync
+
+        return run_sync(self.config_async(config_id))
 
     async def draft_model_async(
         self,

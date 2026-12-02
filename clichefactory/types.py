@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any, Callable, Generic, Literal, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -131,6 +132,37 @@ class Balance(BaseModel):
     free_extraction_pages_remaining: int = 0
     low_balance_threshold_credits: int = 0
     pages_remaining: PagesRemaining | None = None
+
+
+class Config(BaseModel):
+    """A saved config of the API key's account (``client.configs()``).
+
+    Pass ``config_id`` to ``extract(..., config_id=...)``. Never carries the
+    model key: ``has_byok_key`` only says whether the config has one.
+    """
+
+    model_config = ConfigDict(extra="ignore")
+
+    config_id: str
+    tenant_id: str
+    name: str
+    extraction_mode: str | None = None  # None: the default; else "fast", "robust", "trained", ...
+    has_schema: bool = False
+    artifact_id: str | None = None
+    model_name: str | None = None
+    has_byok_key: bool = False
+    max_tokens: int | None = None
+    temperature: float | None = None
+    allow_partial: bool | None = None
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
+
+
+class ConfigDetail(Config):
+    """One saved config with its schema (``client.config(config_id)``)."""
+
+    # The JSON Schema the config extracts; None when it has none (a trained model brings its own).
+    json_schema: dict[str, Any] | None = None
 
 
 class ModelDraftNote(BaseModel):

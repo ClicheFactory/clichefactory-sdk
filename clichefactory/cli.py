@@ -9,6 +9,7 @@ Usage:
     clichefactory to-markdown-batch  Convert multiple documents to markdown
     clichefactory draft              Draft an extraction schema from a description
     clichefactory balance            Show your credit balance
+    clichefactory configs            List your saved configs, or show one
     clichefactory doctor             Check dependencies and configuration
 """
 from __future__ import annotations
@@ -351,6 +352,76 @@ def cmd_balance(args: argparse.Namespace) -> None:
         _write_output(balance.model_dump(mode="json"), None)
     else:
         print(_format_balance(balance))
+
+
+def _format_configs(configs: list[Any]) -> str:
+    if not configs:
+        return "No published configs. Save and publish one in the ClicheFactory web app."
+    rows = [("ID", "NAME", "MODE", "SCHEMA", "BYOK", "UPDATED")]
+    for c in configs:
+        rows.append((
+            c.config_id,
+            c.name,
+            c.extraction_mode or "default",
+            "yes" if c.has_schema else "no",
+            "yes" if c.has_byok_key else "no",
+            c.updated_at.strftime("%Y-%m-%d %H:%M") if c.updated_at else "",
+        ))
+    widths = [max(len(r[i]) for r in rows) for i in range(len(rows[0]))]
+    return "\n".join(
+        "  ".join(v.ljust(w) for v, w in zip(r, widths)).rstrip() for r in rows
+    )
+
+
+def _format_config(cfg: Any) -> str:
+    lines = [f"{cfg.name} ({cfg.config_id})", f"  mode           {cfg.extraction_mode or 'default'}"]
+    if cfg.artifact_id:
+        lines.append(f"  trained model  {cfg.artifact_id}")
+    if cfg.model_name:
+        lines.append(f"  model          {cfg.model_name}")
+    lines.append(f"  own model key  {'yes' if cfg.has_byok_key else 'no'}")
+    if cfg.max_tokens is not None:
+        lines.append(f"  max tokens     {cfg.max_tokens}")
+    if cfg.temperature is not None:
+        lines.append(f"  temperature    {cfg.temperature}")
+    if cfg.allow_partial is not None:
+        lines.append(f"  allow partial  {'yes' if cfg.allow_partial else 'no'}")
+    if cfg.updated_at:
+        lines.append(f"  published      {cfg.updated_at.strftime('%Y-%m-%d %H:%M')}")
+    if cfg.json_schema is None:
+        lines.append("  schema         none (a trained model brings its own)")
+    return "\n".join(lines)
+
+
+def cmd_configs(args: argparse.Namespace) -> None:
+    """List the API key's saved configs, or show one with its schema."""
+    from clichefactory.errors import ClicheFactoryError
+
+    cfg = load_config()
+    args.client_mode = "service"  # configs live on the service, whatever the default mode
+    try:
+        client = _build_client(args, cfg)
+        result = client.config(args.config_id) if args.config_id else client.configs()
+    except ClicheFactoryError as e:
+        _error(str(e), hint=getattr(e.info, "hint", None))
+        return
+    except KeyboardInterrupt:
+        print("\nAborted.", file=sys.stderr)
+        sys.exit(130)
+
+    if not args.config_id:
+        if args.json:
+            _write_output([c.model_dump(mode="json") for c in result], args.output)
+        else:
+            _write_output(_format_configs(result), args.output, is_json=False)
+        return
+    if args.json:
+        _write_output(result.model_dump(mode="json"), args.output)
+        return
+    # Like draft: the schema goes to stdout (or -o) for extract --schema; the rest to stderr.
+    print(_format_config(result), file=sys.stderr)
+    if result.json_schema is not None:
+        _write_output(result.json_schema, args.output)
 
 
 def cmd_extract(args: argparse.Namespace) -> None:
@@ -799,6 +870,19 @@ def build_parser() -> argparse.ArgumentParser:
     p_balance.add_argument("--api-key", dest="api_key", help="ClicheFactory service API key")
     p_balance.add_argument("--base-url", dest="base_url", help="Service base URL")
 
+    # --- configs ---
+    p_configs = subparsers.add_parser(
+        "configs", help="List your saved configs, or show one and its schema",
+    )
+    p_configs.add_argument(
+        "config_id", nargs="?",
+        help="Show this config (cfg-...); its schema goes to stdout or -o, ready for extract --schema",
+    )
+    p_configs.add_argument("--json", action="store_true", help="Print the full response as JSON")
+    p_configs.add_argument("-o", "--output", help="Write to this file instead of stdout")
+    p_configs.add_argument("--api-key", dest="api_key", help="ClicheFactory service API key")
+    p_configs.add_argument("--base-url", dest="base_url", help="Service base URL")
+
     # --- doctor ---
     subparsers.add_parser("doctor", help="Check dependencies and configuration")
 
@@ -825,6 +909,7 @@ def main(argv: list[str] | None = None) -> None:
         "to-markdown-batch": cmd_to_markdown_batch,
         "draft": cmd_draft,
         "balance": cmd_balance,
+        "configs": cmd_configs,
         "doctor": cmd_doctor,
     }
 
