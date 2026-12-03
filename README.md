@@ -147,9 +147,16 @@ From the command line:
 
 ```bash
 clichefactory configs                              # ID, name, mode, schema, BYOK, last publish
-clichefactory configs cfg-8e42... -o schema.json   # the config's schema, ready for extract --schema
+clichefactory extract invoice.pdf --config-id cfg-8e42...           # extract with it
+clichefactory extract-batch *.pdf --config-id cfg-8e42... -o out.json
+clichefactory configs cfg-8e42... -o schema.json   # the config's schema
 clichefactory configs cfg-8e42... --json           # the whole config
 ```
+
+`--config-id` runs on the service whatever your default mode is, and the config
+brings its own model and key: a default model from `clichefactory configure
+--local` or `LLM_MODEL_NAME` is not sent. `--schema`, `--extraction-mode` and
+`--model` passed with it override the config, as in the SDK.
 
 ### Draft a schema from a description
 
@@ -465,7 +472,7 @@ the platform bills nothing for them.
 ```bash
 clichefactory balance          # readable summary; --json for the full response
 clichefactory configs          # your saved configs and their IDs
-clichefactory extract invoice.pdf --schema schema.json --show-cost   # cost on stderr
+clichefactory extract invoice.pdf --config-id cfg-8e42... --show-cost   # cost on stderr
 ```
 
 ## Configuration
