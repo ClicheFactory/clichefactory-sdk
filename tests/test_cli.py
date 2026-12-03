@@ -5,7 +5,7 @@ import json
 import os
 import textwrap
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -29,9 +29,23 @@ class TestArgParsing:
         assert exc.value.code == 0
         assert "clichefactory" in capsys.readouterr().out
 
-    def test_extract_requires_schema(self):
-        with pytest.raises(SystemExit):
-            main(["extract", "file.pdf"])
+    def test_extract_requires_schema_or_config(self, tmp_path, capsys):
+        doc = tmp_path / "doc.pdf"
+        doc.write_bytes(b"%PDF-1.4")
+        with pytest.raises(SystemExit) as exc:
+            main(["extract", str(doc)])
+        assert exc.value.code == 1
+        assert "Pass --schema or --config-id" in capsys.readouterr().err
+
+    def test_extract_parses_config_id(self):
+        args = build_parser().parse_args(["extract", "a.pdf", "--config-id", "cfg-8e42"])
+        assert args.config_id == "cfg-8e42"
+        assert args.schema is None
+
+    def test_extract_batch_parses_config_id(self):
+        args = build_parser().parse_args(["extract-batch", "a.pdf", "b.pdf", "--config-id", "cfg-8e42"])
+        assert args.config_id == "cfg-8e42"
+        assert args.schema is None
 
     def test_extract_parses_all_flags(self):
         parser = build_parser()
@@ -266,3 +280,107 @@ class TestExtractCommand:
         schema.write_text("{invalid", encoding="utf-8")
         with pytest.raises(SystemExit):
             main(["extract", str(doc), "--schema", str(schema)])
+
+
+# ---------------------------------------------------------------------------
+# extract / extract-batch with a saved config (--config-id)
+# ---------------------------------------------------------------------------
+
+def _upload_result():
+    return type("R", (), {"file_uri": "s3://bucket/uploaded.pdf", "document_id": "doc-1"})()
+
+
+@pytest.fixture
+def service_extract(monkeypatch, tmp_path):
+    """The CLI against a mocked service, with a local default and a default model.
+
+    The configured default mode is local and LLM_MODEL_NAME is set, so the
+    tests show that --config-id runs on the service and that neither default
+    leaks into a config's extraction.
+    """
+    from clichefactory._config import CLIConfig, LocalConfig
+
+    monkeypatch.setenv("CLICHEFACTORY_API_KEY", "cliche-test")
+    monkeypatch.setenv("LLM_MODEL_NAME", "openai/gpt-4o-mini")
+    monkeypatch.delenv("CLICHEFACTORY_LLM_MODEL_NAME", raising=False)
+    cfg = CLIConfig(default_mode="local", local=LocalConfig(model="gemini/gemini-3-flash-preview"))
+    monkeypatch.setattr("clichefactory.cli.load_config", lambda: cfg)
+
+    svc = AsyncMock(return_value={"result": {"number": "INV-1", "total": "10"}, "status": "success"})
+    upload = AsyncMock(return_value=_upload_result())
+    monkeypatch.setattr("clichefactory._service.service_extract_via_canonical", svc)
+    monkeypatch.setattr("clichefactory._upload.presign_and_upload_file", upload)
+
+    docs = []
+    for name in ("a.pdf", "b.pdf"):
+        d = tmp_path / name
+        d.write_bytes(b"%PDF-1.4")
+        docs.append(str(d))
+    return svc, docs, tmp_path
+
+
+class TestExtractWithConfig:
+    def test_extract_with_config_id(self, service_extract, capsys):
+        svc, docs, _ = service_extract
+        main(["extract", docs[0], "--config-id", "cfg-8e42"])
+
+        assert json.loads(capsys.readouterr().out) == {"number": "INV-1", "total": "10"}
+        kwargs = svc.call_args.kwargs
+        assert kwargs["config_id"] == "cfg-8e42"
+        assert kwargs["schema"] is None  # the config brings it
+        assert kwargs["mode"] is None  # and its mode
+        assert kwargs["llm"] is None  # and its model: no default from env or the config file
+
+    def test_explicit_flags_override_the_config(self, service_extract, capsys):
+        svc, docs, tmp_path = service_extract
+        schema = tmp_path / "schema.json"
+        schema.write_text(json.dumps({"type": "object", "properties": {"number": {"type": "string"}}}))
+        main([
+            "extract", docs[0], "--config-id", "cfg-8e42", "--schema", str(schema),
+            "--extraction-mode", "robust", "--model", "openai/gpt-4o", "--model-api-key", "sk-x",
+        ])
+
+        kwargs = svc.call_args.kwargs
+        assert kwargs["config_id"] == "cfg-8e42"
+        assert kwargs["schema"] == {"type": "object", "properties": {"number": {"type": "string"}}}
+        assert kwargs["mode"] == "robust"
+        assert kwargs["llm"].provider_model == "openai/gpt-4o"
+
+    def test_config_id_is_trimmed(self, service_extract, capsys):
+        svc, docs, _ = service_extract
+        main(["extract", docs[0], "--config-id", " cfg-8e42 "])
+        assert svc.call_args.kwargs["config_id"] == "cfg-8e42"
+
+    def test_empty_config_id(self, service_extract, capsys):
+        svc, docs, _ = service_extract
+        with pytest.raises(SystemExit) as exc:
+            main(["extract", docs[0], "--config-id", " "])
+        assert exc.value.code == 1
+        assert "--config-id is empty" in capsys.readouterr().err
+        svc.assert_not_called()
+
+    def test_config_id_refuses_local_mode(self, service_extract, capsys):
+        svc, docs, _ = service_extract
+        with pytest.raises(SystemExit) as exc:
+            main(["extract", docs[0], "--config-id", "cfg-8e42", "--mode", "local"])
+        assert exc.value.code == 1
+        assert "needs service mode" in capsys.readouterr().err
+        svc.assert_not_called()
+
+    def test_without_config_id_the_default_model_still_applies(self, service_extract, capsys):
+        svc, docs, tmp_path = service_extract
+        schema = tmp_path / "schema.json"
+        schema.write_text(json.dumps({"type": "object", "properties": {"number": {"type": "string"}}}))
+        main(["extract", docs[0], "--schema", str(schema), "--mode", "service"])
+        assert svc.call_args.kwargs["llm"].provider_model == "openai/gpt-4o-mini"
+
+    def test_extract_batch_with_config_id(self, service_extract, capsys):
+        svc, docs, _ = service_extract
+        main(["extract-batch", *docs, "--config-id", "cfg-8e42"])
+
+        out = json.loads(capsys.readouterr().out)
+        assert [r["file"] for r in out] == docs
+        assert all(r["result"] == {"number": "INV-1", "total": "10"} for r in out)
+        assert svc.call_count == 2
+        assert {c.kwargs["config_id"] for c in svc.call_args_list} == {"cfg-8e42"}
+        assert all(c.kwargs["schema"] is None and c.kwargs["llm"] is None for c in svc.call_args_list)

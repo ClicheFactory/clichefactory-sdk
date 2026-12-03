@@ -60,6 +60,35 @@ def _load_schema(path: str) -> dict[str, Any]:
     return {}  # unreachable
 
 
+def _extract_schema(args: argparse.Namespace) -> dict[str, Any] | None:
+    """The --schema for extract / extract-batch, or None when a config supplies it.
+
+    --config-id names a config saved in the web app; the service resolves it, so
+    it runs in service mode whatever the default mode is (like ``configs``). An
+    inline --schema still wins over the config's, as in the API.
+    """
+    config_id = getattr(args, "config_id", None)
+    if config_id is not None:
+        config_id = config_id.strip()
+        if not config_id:
+            _error("--config-id is empty.", hint='"clichefactory configs" lists your configs.')
+        if args.client_mode == "local":
+            _error(
+                "--config-id needs service mode: the service resolves the config.",
+                hint="Drop --mode local.",
+            )
+        args.config_id = config_id
+        args.client_mode = "service"
+    if args.schema:
+        return _load_schema(args.schema)
+    if not config_id and not getattr(args, "artifact_id", None):
+        _error(
+            "Pass --schema or --config-id.",
+            hint='"clichefactory configs" lists your saved configs; "clichefactory draft" writes a schema.',
+        )
+    return None
+
+
 def _build_parsing_options(args: argparse.Namespace) -> Any:
     """Build ParsingOptions from CLI flags, or None if no parsing flags set."""
     from clichefactory import ParsingOptions
@@ -90,7 +119,13 @@ def _build_client(args: argparse.Namespace, cfg: CLIConfig) -> Any:
                 hint='Run "clichefactory configure" or pass --api-key.',
             )
         base_url = resolve_base_url(cli_flag=getattr(args, "base_url", None), cfg=cfg)
-        model_name = resolve_model(cli_flag=getattr(args, "model", None), cfg=cfg)
+        if getattr(args, "config_id", None):
+            # A saved config brings its own model and key. Only an explicit
+            # --model overrides them, never a default from the environment or
+            # the config file, which would silently replace the config's model.
+            model_name = getattr(args, "model", None) or ""
+        else:
+            model_name = resolve_model(cli_flag=getattr(args, "model", None), cfg=cfg)
         model_key = resolve_model_api_key(cli_flag=getattr(args, "model_api_key", None), cfg=cfg)
 
         model_ep = None
@@ -430,16 +465,18 @@ def cmd_extract(args: argparse.Namespace) -> None:
 
     cfg = load_config()
 
-    schema = _load_schema(args.schema)
     file_path = args.file
-
     if not Path(file_path).is_file():
         _error(f"File not found: {file_path}")
+    schema = _extract_schema(args)
 
     try:
         client = _build_client(args, cfg)
-        artifact_id = getattr(args, "artifact_id", None)
-        cliche = client.cliche(schema, artifact_id=artifact_id)
+        cliche = client.cliche(
+            schema,
+            artifact_id=getattr(args, "artifact_id", None),
+            config_id=getattr(args, "config_id", None),
+        )
 
         extraction_mode = getattr(args, "extraction_mode", None)
         if getattr(args, "show_cost", False):
@@ -469,17 +506,20 @@ def cmd_extract_batch(args: argparse.Namespace) -> None:
     from clichefactory.errors import ClicheFactoryError
 
     cfg = load_config()
-    schema = _load_schema(args.schema)
     files = args.files
 
     missing = [f for f in files if not Path(f).is_file()]
     if missing:
         _error(f"Files not found: {', '.join(missing)}")
+    schema = _extract_schema(args)
 
     try:
         client = _build_client(args, cfg)
-        artifact_id = getattr(args, "artifact_id", None)
-        cliche = client.cliche(schema, artifact_id=artifact_id)
+        cliche = client.cliche(
+            schema,
+            artifact_id=getattr(args, "artifact_id", None),
+            config_id=getattr(args, "config_id", None),
+        )
 
         extraction_mode = getattr(args, "extraction_mode", None)
         results = cliche.extract_batch(
@@ -758,8 +798,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_extract.add_argument("file", help="Path to the document file")
     p_extract.add_argument(
-        "--schema", required=True,
-        help="Path to a JSON schema file describing the extraction target",
+        "--schema",
+        help="Path to a JSON schema file describing the extraction target (or use --config-id)",
+    )
+    p_extract.add_argument(
+        "--config-id", dest="config_id",
+        help="A config saved in the web app (cfg-...): it brings the schema, mode, trained "
+             "model and model key. Service mode. --schema, --extraction-mode or --model override it.",
     )
     p_extract.add_argument(
         "--extraction-mode", dest="extraction_mode",
@@ -784,8 +829,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_extract_batch.add_argument("files", nargs="+", help="Paths to document files")
     p_extract_batch.add_argument(
-        "--schema", required=True,
-        help="Path to a JSON schema file describing the extraction target",
+        "--schema",
+        help="Path to a JSON schema file describing the extraction target (or use --config-id)",
+    )
+    p_extract_batch.add_argument(
+        "--config-id", dest="config_id",
+        help="A config saved in the web app (cfg-...); see extract --help. Service mode.",
     )
     p_extract_batch.add_argument(
         "--extraction-mode", dest="extraction_mode",
@@ -892,7 +941,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_configs.add_argument(
         "config_id", nargs="?",
-        help="Show this config (cfg-...); its schema goes to stdout or -o, ready for extract --schema",
+        help="Show this config (cfg-...); its schema goes to stdout or -o. To extract with it: extract --config-id",
     )
     p_configs.add_argument("--json", action="store_true", help="Print the full response as JSON")
     p_configs.add_argument("-o", "--output", help="Write to this file instead of stdout")

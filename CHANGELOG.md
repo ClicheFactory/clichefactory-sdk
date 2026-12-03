@@ -2,6 +2,26 @@
 
 All notable changes to `clichefactory` are documented in this file.
 
+## [0.14.0] — 2026-12-03
+
+### Added
+
+- **CLI: extract with a saved config.** `clichefactory extract --config-id
+  cfg-...` and `extract-batch --config-id cfg-...` extract with a config
+  published in the web app, which brings the schema, extraction mode, trained
+  model and model key, so `--schema` is no longer required. `--schema`,
+  `--extraction-mode` and `--model` passed with it override the config, as in
+  `extract(config_id=...)`. A config is resolved by the service, so
+  `--config-id` runs in service mode whatever the configured default is, and
+  `--mode local` with it is an error.
+
+### Changed
+
+- With `--config-id`, the CLI sends a model only when `--model` is given. A
+  default model from `clichefactory configure --local`, `LLM_MODEL_NAME` or
+  `CLICHEFACTORY_LLM_MODEL_NAME` would otherwise replace the config's own model.
+  Extractions without `--config-id` are unchanged.
+
 ## [0.13.0] — 2026-12-02
 
 ### Added
