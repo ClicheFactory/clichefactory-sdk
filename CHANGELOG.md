@@ -2,6 +2,68 @@
 
 All notable changes to `clichefactory` are documented in this file.
 
+## [0.15.0] — 2026-12-05
+
+### Added
+
+- **Customise: review batches and training** (service mode). Sample documents
+  go into a review batch, a person who knows them reviews the prefilled values
+  at a link with no account, and a model is trained on what they confirmed,
+  with your own model key. The result is a `config_id` for production.
+  ([#25](https://github.com/ClicheFactory/clichefactory-sdk/issues/25))
+  - `client.create_review_batch(files=... | file_uris=..., schema=... |
+    model=... | config_id=..., name=None)` returns a `ReviewBatch` with
+    `batch_id`, `review_url` and `status`. Local files are uploaded first.
+  - `client.review_batch(batch_id)`: `status`, `review_url` and `items`
+    (`total`, `prefilled`, `failed`, `reviewed`, `corrected`).
+  - `client.start_training(batch_id, llm=None)` returns a `Training`. `llm` is
+    a `TrainingModel`, an `Endpoint` or a dict with `provider_model`
+    (`"openai/gpt-4o-mini"`; `openai/`, `anthropic/` or `gemini/`), `api_key`,
+    and optionally `max_tokens` and `temperature`. Leave it out when the batch
+    came from a `config_id` with a model key.
+  - `client.training(batch_id, training_id)`: `status`, `progress`, `error`,
+    `scores.untrained`, `scores.trained` and `config_id`.
+  - `client.wait_for_training(batch_id, training_id)` reads the run about once
+    a minute until it has failed (`TrainingError`, `training.failed`) or has
+    succeeded **and** its config is published. Publishing can lag the run, so
+    a `succeeded` run without a `config_id` is waited on for up to
+    `publish_timeout` seconds.
+  - Each has an `_async` twin.
+- **Typed refusals.** `TrainingInProgressError` (`training.batch_busy`,
+  `training.account_busy`) with the running `training_id`;
+  `NotEnoughReviewedError` with `reviewed` and `required`; `ReviewBatchError`
+  for a refused batch; `TrainingError` for the rest. The account-busy `429` is
+  not retried: it means "wait for that run", not "resend".
+- **The model key never shows.** `TrainingModel.api_key` is a `SecretStr`, an
+  invalid `llm` is refused naming fields only, and no request body goes into
+  an error or a log line.
+- **Agent docs: the `customise` workflow**, after the saved-config one: when to
+  suggest it, that the review link is for a person and never for the agent,
+  that only *Save and complete* counts, the limits, what happens to the key,
+  and reporting the scores honestly. Four operations for every surface:
+  `create_review_batch`, `get_review_batch`, `start_training`, `get_training`
+  (the MCP tools get the same names; `start_training` takes no key there, the
+  MCP server reads it from its environment), plus `wait_for_training` in
+  Python.
+
+### Changed
+
+- **The contract check reads nested names and every success status.**
+  `check_rest` reads `202` answers too, and follows dotted names
+  (`llm.api_key`, `scores.trained`) through `$ref`, `anyOf` and arrays;
+  `check_python` follows them through the models; nested JSON keys in a
+  `curl -d` example are checked under an object that declares its properties.
+- `Endpoint.api_key` is left out of `repr()`.
+- `tests/fixtures/public_openapi.json` refreshed from FactoryServer, with the
+  review-batch routes.
+
+### Downstream
+
+Each fails its drift test until done: Emio (bump the pin, `manage.py
+render_agent_docs`), FactoryServer (bump the pin and lock; its contract test
+then covers the workflow), clichefactory-mcp (bump the pin with the four tools,
+ClicheFactory/clichefactory-mcp#14).
+
 ## [0.14.0] — 2026-12-03
 
 ### Added

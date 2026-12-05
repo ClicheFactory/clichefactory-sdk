@@ -166,6 +166,7 @@ async def request_with_retries(
     in_flight_max_attempts: int = DEFAULT_IN_FLIGHT_MAX_ATTEMPTS,
     in_flight_retry_after_cap_s: float = DEFAULT_IN_FLIGHT_RETRY_AFTER_CAP_S,
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    final: Callable[[httpx.Response], bool] | None = None,
 ) -> httpx.Response:
     """Run ``send`` with bounded retries on transient failures.
 
@@ -199,6 +200,13 @@ async def request_with_retries(
     sleep:
         Awaitable sleep injection point; tests pass a fake to make the
         backoff loop deterministic.
+    final:
+        Optional: a response for which it returns ``True`` is returned at
+        once, whatever its status. For a refusal that shares a retryable
+        status but will not change by retrying soon, e.g. the training
+        start's 429 "your account already has a run", which carries a
+        ``Retry-After`` of a minute and means "wait for that run", not
+        "back off and resend".
 
     Returns
     -------
@@ -237,6 +245,9 @@ async def request_with_retries(
                 _jittered_backoff(transient_attempt - 1, base_delay_s, max_delay_s)
             )
             continue
+
+        if final is not None and final(response):
+            return response
 
         if response.status_code in RETRY_STATUS:
             transient_attempt += 1

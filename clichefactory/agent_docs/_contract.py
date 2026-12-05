@@ -4,10 +4,11 @@ Each check returns a list of problems (empty when all is well), so a test can
 show every one at once. Two things are checked:
 
 * the operations table (:data:`OPERATIONS`): every call, parameter and response
-  field it names;
+  field it names, nested ones too (``llm.api_key``, ``scores.trained``);
 * the examples: every ``curl`` call in the REST docs (method, path, form fields
-  and JSON keys) and every ``client.…`` / ``cliche.…`` call in the Python docs
-  (method and keyword arguments).
+  and JSON keys, nested ones under an object that declares its properties) and
+  every ``client.…`` / ``cliche.…`` call in the Python docs (method and keyword
+  arguments).
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ import inspect
 import json
 import re
 import shlex
+import typing
 from collections.abc import Iterable, Iterator, Mapping
 from typing import Any
 
@@ -83,30 +85,46 @@ def _resolve(openapi: Mapping[str, Any], node: Any) -> Any:
     return node
 
 
-def _properties(openapi: Mapping[str, Any], schema: Any) -> set[str]:
+# How deep a dotted name may go (``llm.api_key`` is 2); also stops a recursive schema.
+_MAX_DEPTH = 8
+
+
+def _paths(openapi: Mapping[str, Any], schema: Any, prefix: str = "", depth: int = 0) -> set[str]:
+    """Every property ``schema`` declares, nested ones dotted: ``{"llm", "llm.api_key", ...}``.
+
+    Follows ``$ref``, ``allOf`` / ``anyOf`` / ``oneOf`` (so an optional object,
+    ``anyOf: [object, null]``, is read) and an array's ``items``.
+    """
     schema = _resolve(openapi, schema)
-    if not isinstance(schema, dict):
+    if not isinstance(schema, dict) or depth > _MAX_DEPTH:
         return set()
-    names = set(schema.get("properties", {}))
+    names: set[str] = set()
+    for name, sub in schema.get("properties", {}).items():
+        names.add(prefix + name)
+        names |= _paths(openapi, sub, f"{prefix}{name}.", depth + 1)
     for key in ("allOf", "anyOf", "oneOf"):
         for sub in schema.get(key, []):
-            names |= _properties(openapi, sub)
+            names |= _paths(openapi, sub, prefix, depth + 1)
+    if "items" in schema:
+        names |= _paths(openapi, schema["items"], prefix, depth + 1)
     return names
 
 
 def _request_names(openapi: Mapping[str, Any], spec: Mapping[str, Any]) -> set[str]:
     names = {p["name"] for p in spec.get("parameters", [])}
     for media in spec.get("requestBody", {}).get("content", {}).values():
-        names |= _properties(openapi, media.get("schema"))
+        names |= _paths(openapi, media.get("schema"))
     return names
 
 
 def _response_names(openapi: Mapping[str, Any], spec: Mapping[str, Any]) -> set[str]:
+    """What any success answer returns: ``200``, ``201``, ``202`` (a job accepted), ..."""
     names: set[str] = set()
-    for status in ("200", "201"):
-        content = spec.get("responses", {}).get(status, {}).get("content", {})
-        for media in content.values():
-            names |= _properties(openapi, media.get("schema"))
+    for status, response in spec.get("responses", {}).items():
+        if not str(status).startswith("2"):
+            continue
+        for media in response.get("content", {}).values():
+            names |= _paths(openapi, media.get("schema"))
     return names
 
 
@@ -149,7 +167,7 @@ def _curl_calls(block: str) -> Iterator[_Curl]:
             if w in ("-d", "--data", "--data-raw"):
                 try:
                     body = json.loads(nxt)
-                    keys += list(body) if isinstance(body, dict) else []
+                    keys += list(_json_paths(body)) if isinstance(body, dict) else []
                 except json.JSONDecodeError:
                     problems.append(f"the JSON body is not valid JSON: {nxt}")
                 i += 2
@@ -165,6 +183,14 @@ def _curl_calls(block: str) -> Iterator[_Curl]:
         yield _Curl(method.upper(), path, form, keys, problems)
 
 
+def _json_paths(body: Mapping[str, Any], prefix: str = "") -> Iterator[str]:
+    """The keys of a JSON body, nested ones dotted: ``{"llm": {"api_key": ...}}`` → llm, llm.api_key."""
+    for key, value in body.items():
+        yield prefix + key
+        if isinstance(value, dict):
+            yield from _json_paths(value, f"{prefix}{key}.")
+
+
 def _check_curl(openapi: Mapping[str, Any], call: _Curl) -> list[str]:
     if call.problems:
         return call.problems
@@ -177,9 +203,20 @@ def _check_curl(openapi: Mapping[str, Any], call: _Curl) -> list[str]:
             return [
                 f"the example sends {name!r} to {call.method} {template}, which takes no such field"
                 for name in call.form + call.json_keys
-                if name not in accepted
+                if name not in accepted and _declared(name, accepted)
             ]
     return [f"the example calls {call.method} {call.path}, which is not in the public API"]
+
+
+def _declared(name: str, accepted: set[str]) -> bool:
+    """Whether the schema lists the keys at ``name``'s level.
+
+    A top-level key always is. ``json_schema.properties`` is not: ``json_schema``
+    is a free-form object whose keys are the caller's, so only keys under an
+    object that declares its properties (``llm.*``) are checked.
+    """
+    parent = name.rpartition(".")[0]
+    return not parent or any(a.startswith(parent + ".") for a in accepted)
 
 
 # ── Python ────────────────────────────────────────────────────────────────
@@ -227,6 +264,32 @@ def _attributes(cls: Any) -> set[str]:
     return set(getattr(cls, "__annotations__", {}))
 
 
+def _has_attribute(cls: Any, dotted: str) -> bool:
+    """Whether ``cls`` has ``dotted``: ``scores.trained`` is ``trained`` on the type of ``scores``."""
+    head, _, rest = dotted.partition(".")
+    if head not in _attributes(cls):
+        return False
+    if not rest:
+        return True
+    return any(_has_attribute(t, rest) for t in _classes(_annotation(cls, head)))
+
+
+def _annotation(cls: Any, attr: str) -> Any:
+    if hasattr(cls, "model_fields"):
+        return cls.model_fields[attr].annotation
+    return typing.get_type_hints(cls).get(attr)
+
+
+def _classes(annotation: Any) -> Iterator[type]:
+    """The classes in an annotation: ``Scores | None`` → Scores, ``list[Item]`` → Item."""
+    args = typing.get_args(annotation)
+    if args:
+        for arg in args:
+            yield from _classes(arg)
+    elif isinstance(annotation, type):
+        yield annotation
+
+
 def _cli_commands() -> set[str]:
     import argparse
 
@@ -266,7 +329,7 @@ def check_python() -> list[str]:
             if not name.python:
                 continue
             cls_name, _, attr = name.python.partition(".")
-            if attr not in _attributes(ns.get(cls_name)):
+            if not _has_attribute(ns.get(cls_name), attr):
                 problems.append(f"{op.name}: {cls_name} has no {attr!r} (field {key})")
 
     for where, text in rendered("python"):

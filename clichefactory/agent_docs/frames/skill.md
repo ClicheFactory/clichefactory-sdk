@@ -17,6 +17,7 @@ Both files hold the same workflows:
 
 - draft a schema from the user's description, then extract;
 - a saved config (`config_id`) for production, so the schema and a trained model change without code changes;
+- customise: a person who knows the documents reviews prefilled samples, then a model is trained on them with the user's own key;
 - many documents and emails;
 - what to do when an extraction fails.
 
