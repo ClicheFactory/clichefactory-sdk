@@ -27,6 +27,7 @@ from clichefactory.agent_docs._operations import OPERATIONS, SURFACES
 WORKFLOWS: tuple[str, ...] = (
     "draft-then-extract",
     "production-config",
+    "customise",
     "batches-and-emails",
     "when-it-fails",
 )

@@ -248,6 +248,27 @@ def test_max_attempts_one_means_no_retry() -> None:
     assert sleep.calls == []
 
 
+def test_a_response_the_caller_calls_final_is_returned_at_once() -> None:
+    # The training start's 429 "your account already has a run" carries
+    # Retry-After: 60 but means "wait for that run", not "resend soon".
+    sleep = _FakeSleep()
+    answers = [
+        _resp(429, headers={"Retry-After": "1"}, content=b'{"detail": "Rate limit exceeded"}'),
+        _resp(429, headers={"Retry-After": "60"}, content=b'{"detail": {"training_id": 9}}'),
+    ]
+    calls = 0
+
+    async def send() -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return answers.pop(0)
+
+    resp = _run(send, sleep=sleep, final=lambda r: b"training_id" in r.content)
+    assert resp.status_code == 429
+    assert calls == 2  # the rate limit was retried, the final one was not
+    assert sleep.calls == [1.0]
+
+
 def test_default_max_attempts_is_reasonable() -> None:
     """Sanity check: the default isn't pathologically high."""
     assert 2 <= DEFAULT_MAX_ATTEMPTS <= 6

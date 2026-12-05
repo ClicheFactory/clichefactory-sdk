@@ -20,6 +20,8 @@ regenerated, and nothing drifts unnoticed.
 - `reference/*.md`: facts every surface states the same way (how schemas behave, which files are read).
 - `frames/*.md`: the published skill's pages, which include the above.
 - `_operations.py`: every call, parameter and response field the sources may name, per surface.
+  A name one level down is dotted (`scores.trained`, `llm.api_key`); the checks follow it
+  through the schema and the models, and the docs show it whole.
 
 ## Markup
 

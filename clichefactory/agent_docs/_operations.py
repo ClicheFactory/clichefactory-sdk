@@ -29,6 +29,10 @@ class Name:
     ``python`` is the argument (or attribute) name. A parameter that belongs to
     another callable than the operation's is written ``"Client.cliche:schema"``;
     a field is written ``"ModelDraft.json_schema"`` (the model that carries it).
+
+    A name one level down is dotted: ``rest="scores.trained"``,
+    ``python="Training.scores.trained"``. The checks follow the path through the
+    schema (or the models), and the docs show it whole: ``scores.trained``.
     """
 
     rest: str | None = None
@@ -36,11 +40,16 @@ class Name:
     mcp: str | None = None
 
     def on(self, surface: str) -> str | None:
-        """The name as ``surface`` writes it: ``"Client.cliche:schema"`` → ``schema``."""
+        """The name as ``surface`` writes it.
+
+        Python drops the owner: ``"Client.cliche:schema"`` → ``schema``,
+        ``"Training.scores.trained"`` → ``scores.trained``.
+        """
         value = getattr(self, surface)
-        if value is None:
-            return None
-        return value.rsplit(":", 1)[-1].rsplit(".", 1)[-1]
+        if value is None or surface != "python":
+            return value
+        value = value.rsplit(":", 1)[-1]
+        return value.split(".", 1)[-1]
 
 
 @dataclass(frozen=True)
@@ -194,6 +203,90 @@ OPERATIONS: dict[str, Operation] = {
             "doctor",
             python=("clichefactory doctor", "cli:doctor"),
             mcp="doctor",
+        ),
+        # Customising: a review batch, reviewed by a person, then trained (#25).
+        Operation(
+            "create_review_batch",
+            rest="POST /v1/review-batches",
+            python=("client.create_review_batch()", "Client.create_review_batch_async"),
+            mcp="create_review_batch",
+            params={
+                # REST: multipart parts; Python and MCP: local paths, uploaded first.
+                "files": _same("files"),
+                "file_uris": Name(rest="file_uris", python="file_uris"),
+                "schema": Name(rest="json_schema", python="schema", mcp="schema"),
+                "model": _same("model"),
+                "config_id": _same("config_id"),
+                "name": _same("name"),
+            },
+            fields={
+                "batch_id": Name(rest="batch_id", python="ReviewBatch.batch_id", mcp="batch_id"),
+                "review_url": Name(rest="review_url", python="ReviewBatch.review_url", mcp="review_url"),
+                "status": Name(rest="status", python="ReviewBatch.status", mcp="status"),
+            },
+        ),
+        Operation(
+            "get_review_batch",
+            rest="GET /v1/review-batches/{batch_id}",
+            python=("client.review_batch()", "Client.review_batch_async"),
+            mcp="get_review_batch",
+            params={"batch_id": _same("batch_id")},
+            fields={
+                "status": Name(rest="status", python="ReviewBatch.status", mcp="status"),
+                "error": Name(rest="error", python="ReviewBatch.error", mcp="error"),
+                "review_url": Name(rest="review_url", python="ReviewBatch.review_url", mcp="review_url"),
+                "total": Name(rest="items.total", python="ReviewBatch.items.total", mcp="items.total"),
+                "failed": Name(rest="items.failed", python="ReviewBatch.items.failed", mcp="items.failed"),
+                "reviewed": Name(
+                    rest="items.reviewed", python="ReviewBatch.items.reviewed", mcp="items.reviewed"
+                ),
+                "corrected": Name(
+                    rest="items.corrected", python="ReviewBatch.items.corrected", mcp="items.corrected"
+                ),
+            },
+        ),
+        Operation(
+            "start_training",
+            rest="POST /v1/review-batches/{batch_id}/training",
+            python=("client.start_training()", "Client.start_training_async"),
+            mcp="start_training",
+            params={
+                "batch_id": _same("batch_id"),
+                "llm": Name(rest="llm", python="llm"),
+                # On MCP the key comes from the server's environment, never a tool argument:
+                # an argument ends up in the conversation.
+                "provider_model": Name(rest="llm.provider_model", mcp="provider_model"),
+                "api_key": Name(rest="llm.api_key"),
+                "idempotency_key": Name(rest="Idempotency-Key", python="idempotency_key"),
+            },
+            fields={
+                "training_id": Name(rest="training_id", python="Training.training_id", mcp="training_id"),
+                "status": Name(rest="status", python="Training.status", mcp="status"),
+            },
+        ),
+        Operation(
+            "get_training",
+            rest="GET /v1/review-batches/{batch_id}/training/{training_id}",
+            python=("client.training()", "Client.training_async"),
+            mcp="get_training",
+            params={"batch_id": _same("batch_id"), "training_id": _same("training_id")},
+            fields={
+                "status": Name(rest="status", python="Training.status", mcp="status"),
+                "error": Name(rest="error", python="Training.error", mcp="error"),
+                "percent": Name(
+                    rest="progress.percent", python="Training.progress.percent", mcp="progress.percent"
+                ),
+                "untrained": Name(
+                    rest="scores.untrained", python="Training.scores.untrained", mcp="scores.untrained"
+                ),
+                "trained": Name(rest="scores.trained", python="Training.scores.trained", mcp="scores.trained"),
+                "config_id": Name(rest="config_id", python="Training.config_id", mcp="config_id"),
+            },
+        ),
+        Operation(
+            "wait_for_training",
+            python=("client.wait_for_training()", "Client.wait_for_training_async"),
+            params={"poll_interval": Name(python="poll_interval"), "timeout": Name(python="timeout")},
         ),
     )
 }

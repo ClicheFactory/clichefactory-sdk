@@ -1577,6 +1577,327 @@
         "title": "PublicToMarkdownResponse",
         "type": "object"
       },
+      "ReviewBatchCreated": {
+        "description": "What ``POST /v1/review-batches`` returns.",
+        "properties": {
+          "batch_id": {
+            "description": "The batch's ID, for `GET /v1/review-batches/{batch_id}`.",
+            "title": "Batch Id",
+            "type": "integer"
+          },
+          "review_url": {
+            "description": "Send this link to the person who knows the documents. They open it in a browser, with no account, and confirm or correct each document's prefilled values. Anyone with the link can review this batch (and only this batch), so share it only with them. It is valid for 30 days; `GET /v1/review-batches/{batch_id}` always returns a current one.",
+            "title": "Review Url",
+            "type": "string"
+          },
+          "status": {
+            "description": "`prefilling` for a new batch. `prefilling`: the documents are being read and prefilled. `ready`: the prefill is done and the batch can be reviewed (some documents may have failed; see `items`). `failed`: the batch cannot be prefilled; `error` says why.",
+            "enum": [
+              "prefilling",
+              "ready",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "batch_id",
+          "review_url",
+          "status"
+        ],
+        "title": "ReviewBatchCreated",
+        "type": "object"
+      },
+      "ReviewBatchItems": {
+        "description": "A batch's documents, counted.",
+        "properties": {
+          "corrected": {
+            "description": "Reviewed documents where the reviewer changed at least one prefilled value, or filled in a document the prefill failed on. `corrected` / `reviewed` is roughly how often the prefill was wrong.",
+            "title": "Corrected",
+            "type": "integer"
+          },
+          "failed": {
+            "description": "Documents that could not be prefilled: unreadable, over the page limit, or the extraction failed. The reviewer can still fill them in by hand.",
+            "title": "Failed",
+            "type": "integer"
+          },
+          "prefilled": {
+            "description": "Documents the prefill extracted values for.",
+            "title": "Prefilled",
+            "type": "integer"
+          },
+          "reviewed": {
+            "description": "Documents the reviewer has saved as done, whether or not they changed anything.",
+            "title": "Reviewed",
+            "type": "integer"
+          },
+          "total": {
+            "description": "Documents in the batch.",
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "prefilled",
+          "failed",
+          "reviewed",
+          "corrected"
+        ],
+        "title": "ReviewBatchItems",
+        "type": "object"
+      },
+      "ReviewBatchStatus": {
+        "description": "What ``GET /v1/review-batches/{batch_id}`` returns.",
+        "properties": {
+          "batch_id": {
+            "description": "The batch's ID.",
+            "title": "Batch Id",
+            "type": "integer"
+          },
+          "created_at": {
+            "description": "When the batch was created (ISO 8601, UTC).",
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the batch failed (for example, not enough credits). Null unless `failed`.",
+            "title": "Error"
+          },
+          "items": {
+            "$ref": "#/components/schemas/ReviewBatchItems",
+            "description": "The batch's documents, counted."
+          },
+          "name": {
+            "description": "The batch's name.",
+            "title": "Name",
+            "type": "string"
+          },
+          "review_url": {
+            "description": "Send this link to the person who knows the documents. They open it in a browser, with no account, and confirm or correct each document's prefilled values. Anyone with the link can review this batch (and only this batch), so share it only with them. It is valid for 30 days; `GET /v1/review-batches/{batch_id}` always returns a current one.",
+            "title": "Review Url",
+            "type": "string"
+          },
+          "status": {
+            "description": "`prefilling`: the documents are being read and prefilled. `ready`: the prefill is done and the batch can be reviewed (some documents may have failed; see `items`). `failed`: the batch cannot be prefilled; `error` says why.",
+            "enum": [
+              "prefilling",
+              "ready",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "batch_id",
+          "name",
+          "status",
+          "items",
+          "review_url",
+          "created_at"
+        ],
+        "title": "ReviewBatchStatus",
+        "type": "object"
+      },
+      "ReviewBatchTraining": {
+        "description": "What ``GET /v1/review-batches/{batch_id}/training/{training_id}`` returns.",
+        "properties": {
+          "batch_id": {
+            "description": "The review batch it trains on.",
+            "title": "Batch Id",
+            "type": "integer"
+          },
+          "config_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The trained setup, published: pass it to `POST /v1/extract` in place of a schema. It runs on the model and key the training used. Null until the run has succeeded and the setup is published.",
+            "title": "Config Id"
+          },
+          "created_at": {
+            "description": "When the run was started (ISO 8601, UTC).",
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the run failed. Also set on a `succeeded` run whose `config_id` could not be published yet; reading the run again retries the publish.",
+            "title": "Error"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the run succeeded or failed (ISO 8601, UTC). Null until then.",
+            "title": "Finished At"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/ReviewBatchTrainingProgress",
+            "description": "How far the run has got, for display."
+          },
+          "scores": {
+            "$ref": "#/components/schemas/ReviewBatchTrainingScores",
+            "description": "How accurate the setup was before training, and is after it."
+          },
+          "status": {
+            "description": "`queued`: waiting to start (training capacity is shared, so this can take a while). `running`: training. `succeeded`: done; `config_id` is set once the trained setup is published, normally at the same moment. `failed`: `error` says why; fix the cause, then start again with a new `Idempotency-Key`.",
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "training_id": {
+            "description": "The run's ID.",
+            "title": "Training Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "training_id",
+          "batch_id",
+          "status",
+          "progress",
+          "scores",
+          "created_at"
+        ],
+        "title": "ReviewBatchTraining",
+        "type": "object"
+      },
+      "ReviewBatchTrainingProgress": {
+        "description": "How far a run has got, for display. Do not branch on ``phase`` or ``message``.",
+        "properties": {
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the training is doing now, in words.",
+            "title": "Message"
+          },
+          "percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "0 to 100, once the training reports it.",
+            "title": "Percent"
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The training's current step, in words.",
+            "title": "Phase"
+          }
+        },
+        "title": "ReviewBatchTrainingProgress",
+        "type": "object"
+      },
+      "ReviewBatchTrainingScores": {
+        "description": "Accuracy before and after training, from 0 to 1.",
+        "properties": {
+          "trained": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Accuracy of the trained setup on the same held-out documents, 0 to 1. Known once the run has succeeded. With a small batch only a few documents are held out, so both scores are rough.",
+            "title": "Trained"
+          },
+          "untrained": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Accuracy of the untrained setup on reviewed documents held out from training, 0 to 1. Known once training has started.",
+            "title": "Untrained"
+          }
+        },
+        "title": "ReviewBatchTrainingScores",
+        "type": "object"
+      },
+      "ReviewBatchTrainingStarted": {
+        "description": "What ``POST /v1/review-batches/{batch_id}/training`` returns.",
+        "properties": {
+          "status": {
+            "description": "`queued` for a new run. A repeated `Idempotency-Key` returns the same run, with the status it had then: read the run for its current status. `queued`: waiting to start (training capacity is shared, so this can take a while). `running`: training. `succeeded`: done; `config_id` is set once the trained setup is published, normally at the same moment. `failed`: `error` says why; fix the cause, then start again with a new `Idempotency-Key`.",
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "training_id": {
+            "description": "The run's ID, for `GET /v1/review-batches/{batch_id}/training/{training_id}`.",
+            "title": "Training Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "training_id",
+          "status"
+        ],
+        "title": "ReviewBatchTrainingStarted",
+        "type": "object"
+      },
       "ToMarkdownRequest": {
         "additionalProperties": false,
         "description": "Request for OCR / to-markdown conversion.",
@@ -1733,7 +2054,7 @@
     }
   },
   "info": {
-    "description": "Structured data from documents: send a file and a JSON Schema, get JSON back.\n\n**Authentication.** Every request carries the `X-API-KEY` header. Keys are\ncreated in the web app at https://clichefactory.com (Settings \u2192 API Keys).\n\n**Start here.**\n- `POST /v1/extract`: one call, a file and a schema in, the data out.\n- `POST /v1/models/draft`: no schema yet? Describe the fields in plain words\n  and get one, plus notes on what to check.\n- `GET /v1/configs`: setups saved in the web app. Pass one's `config_id` to\n  `POST /v1/extract` instead of a schema.\n- `POST /v1/to-markdown`: read a document as markdown.\n- `GET /v1/billing/balance`: credits and pages left. Check it before a large batch.\n\n**Files over 50 MB** (up to 500 MB). `POST /v1/uploads/presign`, `PUT` the\nbytes to the returned `upload_url` with the returned `headers`, then pass the\nreturned `file_uri` to `POST /v1/extract` (in place of `file`) or to\n`POST /v1/ocr/to-markdown`. For larger files, use the Python SDK\n(`pip install clichefactory`), which uploads and splits them for you.\n\n**Errors** are JSON with a `detail` field: `401` missing or invalid key, `403`\nnot enough credits (or a resource that is not yours), `422` invalid request,\n`429` rate limited (wait for `Retry-After` seconds and retry).\n\n**Retries.** Calls that run or bill something accept an `Idempotency-Key`\nheader. Repeating a call with the same key within 24 hours returns the first\nresponse again instead of running, and billing, a second time.\n",
+    "description": "Structured data from documents: send a file and a JSON Schema, get JSON back.\n\n**Authentication.** Every request carries the `X-API-KEY` header. Keys are\ncreated in the web app at https://clichefactory.com (Settings \u2192 API Keys).\n\n**Start here.**\n- `POST /v1/extract`: one call, a file and a schema in, the data out.\n- `POST /v1/models/draft`: no schema yet? Describe the fields in plain words\n  and get one, plus notes on what to check.\n- `GET /v1/configs`: setups saved in the web app. Pass one's `config_id` to\n  `POST /v1/extract` instead of a schema.\n- `POST /v1/to-markdown`: read a document as markdown.\n- `POST /v1/review-batches`: sample documents, prefilled, for someone who knows\n  them to check at a link (no account needed). Then\n  `POST /v1/review-batches/{batch_id}/training` trains a model on the reviewed\n  documents with your own model key, and returns a `config_id` for extraction.\n- `GET /v1/billing/balance`: credits and pages left. Check it before a large batch.\n\n**Files over 50 MB** (up to 500 MB). `POST /v1/uploads/presign`, `PUT` the\nbytes to the returned `upload_url` with the returned `headers`, then pass the\nreturned `file_uri` to `POST /v1/extract` (in place of `file`) or to\n`POST /v1/ocr/to-markdown`. For larger files, use the Python SDK\n(`pip install clichefactory`), which uploads and splits them for you.\n\n**Errors** are JSON with a `detail` field: `401` missing or invalid key, `403`\nnot enough credits (or a resource that is not yours), `422` invalid request,\n`429` rate limited (wait for `Retry-After` seconds and retry).\n\n**Retries.** Calls that run or bill something accept an `Idempotency-Key`\nheader. Repeating a call with the same key within 24 hours returns the first\nresponse again instead of running, and billing, a second time.\n",
     "title": "ClicheFactory API",
     "version": "1.0"
   },
@@ -2108,6 +2429,529 @@
         ]
       }
     },
+    "/v1/review-batches": {
+      "post": {
+        "description": "Send 20 to 50 sample documents (up to 100) and the fields you want; get a `review_url` for the person who knows the documents. The server prefills each document with an extraction, and they confirm or correct the values in a browser, with no account. The reviewed batch is what a model is trained on.\n\nTwo ways to send the documents:\n- `application/json` with `file_uris` from `POST /v1/uploads/presign` (files up to 500 MB);\n- `multipart/form-data` with one `files` part per document (up to 50 MB each).\n\nPlus exactly one of `json_schema`, `model` (from `POST /v1/models/draft`) and `config_id` (a setup saved in the web app), and an optional `name`.\n\nThe prefill is billed as extraction, per page, at the mode and billing type of the config (BYOK if it has a model key; otherwise the default mode at full-service rates). The call is refused when the balance cannot cover one page per document; a batch that runs out of credits part-way reports `failed` with an `error`. Reviewing costs nothing.\n\nThe batch starts `prefilling`. Poll `GET /v1/review-batches/{batch_id}` until it is `ready` (usually minutes), then send the `review_url`. The batch also appears in the web app, in the project \"API\". The documents are kept with the batch: presigned uploads still expire after 14 days, but the batch does not need them.",
+        "operationId": "create_review_batch_v1_review_batches_post",
+        "parameters": [
+          {
+            "description": "Optional. A unique string per logical request, e.g. a UUID. Repeating the request with the same key within 24 hours returns the first response instead of running, and billing, it again. A repeat while the first is still running gets 409; the same key with a different request gets 422.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional. A unique string per logical request, e.g. a UUID. Repeating the request with the same key within 24 hours returns the first response instead of running, and billing, it again. A repeat while the first is still running gets 409; the same key with a different request gets 422.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "Documents by `file_uri`, and the fields to review.",
+                "properties": {
+                  "config_id": {
+                    "anyOf": [
+                      {
+                        "maxLength": 80,
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "A setup saved and published in the web app (cfg-...): its schema, and its mode and model key for the prefill. Send exactly one of json_schema, model and config_id.",
+                    "title": "Config Id"
+                  },
+                  "file_uris": {
+                    "description": "Up to 100 `file_uri`s from `POST /v1/uploads/presign` (files up to 500 MB). 20 to 50 documents that look like the ones you will extract from make a good batch.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "title": "File Uris",
+                    "type": "array"
+                  },
+                  "json_schema": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": true,
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "A JSON Schema for the fields to review, as `POST /v1/extract` takes it. Send exactly one of json_schema, model and config_id.",
+                    "title": "Json Schema"
+                  },
+                  "model": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": true,
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The `model` returned by `POST /v1/models/draft`, as it came. Send exactly one of json_schema, model and config_id.",
+                    "title": "Model"
+                  },
+                  "name": {
+                    "anyOf": [
+                      {
+                        "maxLength": 255,
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "A name for the batch, shown to the reviewer and in the web app.",
+                    "title": "Name"
+                  }
+                },
+                "required": [
+                  "file_uris"
+                ],
+                "type": "object"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "config_id": {
+                    "description": "A setup saved in the web app (cfg-...). Exactly one of json_schema, model and config_id.",
+                    "type": "string"
+                  },
+                  "files": {
+                    "description": "The documents, one `files` part each (up to 100, 50 MB each; `files[]` works too). For larger files send `file_uris` in a JSON body instead.",
+                    "items": {
+                      "format": "binary",
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "json_schema": {
+                    "description": "A JSON Schema, as a JSON string. Exactly one of json_schema, model and config_id.",
+                    "type": "string"
+                  },
+                  "model": {
+                    "description": "The `model` from `POST /v1/models/draft`, as a JSON string. Exactly one of json_schema, model and config_id.",
+                    "type": "string"
+                  },
+                  "name": {
+                    "description": "A name for the batch.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "files"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewBatchCreated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "Bad request: no documents or more than 100; not exactly one of json_schema, model and config_id; an unknown config_id; a file_uri that is not an s3:// URI; an empty or too large file; a schema or model that cannot be used; or the admin key, which has no tenant."
+          },
+          "401": {
+            "description": "Missing or invalid `X-API-KEY`."
+          },
+          "403": {
+            "description": "Not enough credits for one page per document (see `GET /v1/billing/balance`), a file_uri outside your account's storage, or an API key whose account has no workspace in the web app."
+          },
+          "404": {
+            "description": "Nothing was uploaded to one of the file_uris (yet)."
+          },
+          "409": {
+            "description": "A request with the same `Idempotency-Key` is still running. Retry after `Retry-After` seconds."
+          },
+          "415": {
+            "description": "The body is neither application/json nor multipart/form-data."
+          },
+          "422": {
+            "description": "A field of the wrong type or too long, or an `Idempotency-Key` reused for a different request."
+          },
+          "429": {
+            "description": "Rate limited. Wait for the number of seconds in the `Retry-After` header and retry."
+          },
+          "502": {
+            "description": "Storage or the review service failed. Retry with the same `Idempotency-Key`."
+          },
+          "503": {
+            "description": "Review batches are not available on this server, or not right now."
+          },
+          "504": {
+            "description": "The review service timed out. Retry with the same `Idempotency-Key`."
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Create a review batch: prefilled documents for a person to check",
+        "tags": [
+          "Review batches"
+        ]
+      }
+    },
+    "/v1/review-batches/{batch_id}": {
+      "get": {
+        "description": "Whether the prefill is done (`status`), and the documents counted (`items`): how many were prefilled, failed, reviewed, and corrected by the reviewer. Poll it after creating a batch until `status` is `ready`, then while the reviewer works. Once the reviewer has been through the batch, it can be used to train a model. Also returns the batch's current `review_url`. Not billed.",
+        "operationId": "get_review_batch_v1_review_batches__batch_id__get",
+        "parameters": [
+          {
+            "description": "The `batch_id` that `POST /v1/review-batches` returned.",
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "description": "The `batch_id` that `POST /v1/review-batches` returned.",
+              "minimum": 1,
+              "title": "Batch Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewBatchStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "The admin key, which has no tenant. Use a tenant API key."
+          },
+          "401": {
+            "description": "Missing or invalid `X-API-KEY`."
+          },
+          "403": {
+            "description": "An API key whose account has no workspace in the web app."
+          },
+          "404": {
+            "description": "No such batch for this API key: it does not exist, is another account's, or was made in the web app."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Rate limited. Wait for the number of seconds in the `Retry-After` header and retry."
+          },
+          "502": {
+            "description": "The review service failed. Retry."
+          },
+          "503": {
+            "description": "Review batches are not available on this server."
+          },
+          "504": {
+            "description": "The review service timed out. Retry."
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Read a review batch: its status, and how far the reviewing has got",
+        "tags": [
+          "Review batches"
+        ]
+      }
+    },
+    "/v1/review-batches/{batch_id}/training": {
+      "post": {
+        "description": "Start training from a review batch once the reviewer has been through it: at least 10 documents reviewed (20 to 50 train a better model; see `items.reviewed` in `GET /v1/review-batches/{batch_id}`). Training tunes the extraction for your schema and your model on the reviewed documents, which are all it learns from; drafts the reviewer has not finished are left out.\n\nSend `llm` with the model (`provider_model`) and your key for it. Leave it out when the batch was made from a `config_id` that has a model key. Your key is kept, encrypted, in your account's key library, so the trained setup runs on it.\n\nReturns `202` with a `training_id`. Poll `GET /v1/review-batches/{batch_id}/training/{training_id}` every minute or so: a run usually takes tens of minutes, longer when others are training. When it has `succeeded`, its `config_id` is the trained setup: pass it to `POST /v1/extract` in place of a schema. Nothing else needs calling.\n\nOne run at a time per batch, and one API-started run at a time per account. Needs a paid account; a run that succeeds is billed the flat BYOK training fee from your balance, and the model calls go to your provider key.",
+        "operationId": "start_review_batch_training_v1_review_batches__batch_id__training_post",
+        "parameters": [
+          {
+            "description": "The `batch_id` that `POST /v1/review-batches` returned.",
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "description": "The `batch_id` that `POST /v1/review-batches` returned.",
+              "minimum": 1,
+              "title": "Batch Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Optional. A unique string per logical request, e.g. a UUID. Repeating the request with the same key within 24 hours returns the first response instead of running, and billing, it again. A repeat while the first is still running gets 409; the same key with a different request gets 422.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional. A unique string per logical request, e.g. a UUID. Repeating the request with the same key within 24 hours returns the first response instead of running, and billing, it again. A repeat while the first is still running gets 409; the same key with a different request gets 422.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "The model and key to train with, or nothing to use the config's.",
+                "properties": {
+                  "llm": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": false,
+                        "description": "The model to train for, and your key for it (BYOK).",
+                        "properties": {
+                          "api_key": {
+                            "description": "Your API key for that provider. Write-only: never returned. It is kept, encrypted, in your account's key library (shown in the web app as \"API: <provider> \u2026<last 4 characters>\"), and the trained `config_id` keeps its own encrypted copy, so calls with it run on your key. Deleting the key from the library does not change a published `config_id`: to stop it using the key, unpublish it in the web app, or publish it again with another key.",
+                            "format": "password",
+                            "maxLength": 300,
+                            "minLength": 1,
+                            "title": "Api Key",
+                            "type": "string",
+                            "writeOnly": true
+                          },
+                          "max_tokens": {
+                            "anyOf": [
+                              {
+                                "exclusiveMinimum": 0,
+                                "maximum": 10000000,
+                                "type": "integer"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Most tokens the model may return per call. A safe default for the provider when omitted.",
+                            "title": "Max Tokens"
+                          },
+                          "provider_model": {
+                            "description": "The model, as \"provider/name\": an `openai/`, `anthropic/` or `gemini/` model, e.g. \"openai/gpt-4o-mini\". Training tunes the extraction for this model, and the trained setup runs on it.",
+                            "maxLength": 200,
+                            "minLength": 1,
+                            "title": "Provider Model",
+                            "type": "string"
+                          },
+                          "temperature": {
+                            "anyOf": [
+                              {
+                                "maximum": 2.0,
+                                "minimum": 0.0,
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Sampling temperature, 0 to 2. The provider's default when omitted.",
+                            "title": "Temperature"
+                          }
+                        },
+                        "required": [
+                          "provider_model",
+                          "api_key"
+                        ],
+                        "title": "ReviewBatchTrainingModel",
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The model to train for and your key for it. Leave it out (or send an empty body) when the batch was made from a `config_id` that has a model key: that key and model are used."
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewBatchTrainingStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "No `llm` and the batch's config has no model key; a model whose provider training does not support; or the admin key, which has no tenant."
+          },
+          "401": {
+            "description": "Missing or invalid `X-API-KEY`."
+          },
+          "403": {
+            "description": "A free account or no credits (see `GET /v1/billing/balance`), or an API key whose account has no workspace in the web app."
+          },
+          "404": {
+            "description": "No such batch for this API key."
+          },
+          "409": {
+            "description": "The batch is already training: `detail.training_id` is that run; read it instead. Or a request with the same `Idempotency-Key` is still running: retry after `Retry-After` seconds."
+          },
+          "415": {
+            "description": "A body that is not application/json."
+          },
+          "422": {
+            "description": "Fewer than 10 reviewed documents (`detail.reviewed`, `detail.required`): ask the reviewer to finish more. Or a field of the wrong type, an unknown field, or an `Idempotency-Key` reused for a different request."
+          },
+          "429": {
+            "description": "Your account already has an API-started run in progress (`detail.training_id`): start this one when it has finished. Or rate limited. Either way, wait for `Retry-After` seconds."
+          },
+          "502": {
+            "description": "The review service failed. Retry with the same `Idempotency-Key`."
+          },
+          "503": {
+            "description": "Training from review batches is not available on this server."
+          },
+          "504": {
+            "description": "The review service timed out. Retry with the same `Idempotency-Key`."
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Train a model from a reviewed batch, with your own model key",
+        "tags": [
+          "Review batches"
+        ]
+      }
+    },
+    "/v1/review-batches/{batch_id}/training/{training_id}": {
+      "get": {
+        "description": "Poll this after starting training, every minute or so, until `status` is `succeeded` or `failed`. A run that succeeded has a `config_id`: the trained setup, which runs on the model and key the training used. Pass it to `POST /v1/extract` in place of a schema. `scores` compares accuracy before and after training. If a `succeeded` run has no `config_id` yet, read it again: publishing is retried. Not billed.",
+        "operationId": "get_review_batch_training_v1_review_batches__batch_id__training__training_id__get",
+        "parameters": [
+          {
+            "description": "The batch the run trains on.",
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "description": "The batch the run trains on.",
+              "minimum": 1,
+              "title": "Batch Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The `training_id` that `POST /v1/review-batches/{batch_id}/training` returned.",
+            "in": "path",
+            "name": "training_id",
+            "required": true,
+            "schema": {
+              "description": "The `training_id` that `POST /v1/review-batches/{batch_id}/training` returned.",
+              "minimum": 1,
+              "title": "Training Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewBatchTraining"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "The admin key, which has no tenant. Use a tenant API key."
+          },
+          "401": {
+            "description": "Missing or invalid `X-API-KEY`."
+          },
+          "403": {
+            "description": "An API key whose account has no workspace in the web app."
+          },
+          "404": {
+            "description": "No such run for this batch and API key: it does not exist, belongs to another batch or account, or was started in the web app."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Rate limited. Wait for the number of seconds in the `Retry-After` header and retry."
+          },
+          "502": {
+            "description": "The review service failed. Retry."
+          },
+          "503": {
+            "description": "Training from review batches is not available on this server."
+          },
+          "504": {
+            "description": "The review service timed out. Retry."
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Read a training run: its status, scores and, once done, its config_id",
+        "tags": [
+          "Review batches"
+        ]
+      }
+    },
     "/v1/to-markdown": {
       "post": {
         "description": "Send a document as multipart/form-data; get its content as markdown. Useful to see what a document says before writing a schema. Billed per page. Files up to 50 MB; for larger ones see `POST /v1/uploads/presign`.",
@@ -2288,6 +3132,10 @@
     {
       "description": "Upload a file straight to storage, then extract from it or convert it by reference.",
       "name": "Large files"
+    },
+    {
+      "description": "Sample documents, prefilled, for the person who knows them to check at a link, without an account; then a model trained on the reviewed documents with your own model key, published as a `config_id` for `POST /v1/extract`.",
+      "name": "Review batches"
     },
     {
       "description": "Credits and pages left.",

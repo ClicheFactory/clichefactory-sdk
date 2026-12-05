@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Callable, Generic, Literal, TypeVar
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 PostprocessFn = Callable[[dict[str, Any]], dict[str, Any]]
 """Type alias for a user-supplied postprocessing hook.
@@ -47,7 +47,8 @@ class Endpoint(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     provider_model: str | None = None
-    api_key: str | None = None
+    # Kept out of repr(), so printing a client's model never shows the key.
+    api_key: str | None = Field(default=None, repr=False)
     max_tokens: int | None = Field(default=None, gt=0)
     temperature: float | None = Field(default=None, ge=0.0, le=2.0)
     num_retries: int | None = Field(default=None, ge=0)
@@ -198,6 +199,106 @@ class ModelDraft(BaseModel):
     """Language of ``summary`` and ``notes``."""
     credits_used: int = 0
     """0 when a free page paid for the draft."""
+
+
+class ReviewBatchItems(BaseModel):
+    """A review batch's documents, counted (``ReviewBatch.items``)."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    total: int = 0
+    prefilled: int = 0
+    """Documents the prefill extracted values for."""
+    failed: int = 0
+    """Documents the prefill could not read; the reviewer can still fill them in."""
+    reviewed: int = 0
+    """Documents the reviewer saved as complete. Training needs at least 10."""
+    corrected: int = 0
+    """Reviewed documents where the reviewer changed a prefilled value."""
+
+
+class ReviewBatch(BaseModel):
+    """Sample documents, prefilled, for a person to review (``client.create_review_batch()``).
+
+    ``status`` is ``"prefilling"``, ``"ready"`` (send ``review_url`` to the
+    reviewer) or ``"failed"`` (``error`` says why). ``create_review_batch()``
+    returns the ID, link and status only; ``client.review_batch(batch_id)``
+    also has ``name``, ``items`` and ``created_at``.
+    """
+
+    model_config = ConfigDict(extra="ignore")
+
+    batch_id: int
+    status: str
+    review_url: str
+    """For the person who knows the documents: no account needed. Anyone with
+    the link can review this batch, so share it only with them."""
+    name: str | None = None
+    error: str | None = None
+    items: ReviewBatchItems | None = None
+    created_at: datetime | None = None
+
+
+class TrainingModel(BaseModel):
+    """The model to train for and your key for it (``client.start_training(llm=...)``).
+
+    ``provider_model`` is one ``"provider/name"`` string, e.g.
+    ``"openai/gpt-4o-mini"``; training supports ``openai/``, ``anthropic/``
+    and ``gemini/`` models. ``api_key`` is a ``SecretStr``: it never shows in a
+    repr, a dump or a validation error.
+    """
+
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+
+    provider_model: str = Field(min_length=1, max_length=200)
+    api_key: SecretStr = Field(min_length=1, max_length=300)
+    max_tokens: int | None = Field(default=None, gt=0)
+    temperature: float | None = Field(default=None, ge=0.0, le=2.0)
+
+
+class TrainingProgress(BaseModel):
+    """How far a run has got. For display: do not branch on ``phase`` or ``message``."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    percent: float | None = None
+    phase: str | None = None
+    message: str | None = None
+
+
+class TrainingScores(BaseModel):
+    """Accuracy before and after training, from 0 to 1, on reviewed documents held out from it.
+
+    With a small batch only a few documents are held out, so both are rough.
+    """
+
+    model_config = ConfigDict(extra="ignore")
+
+    untrained: float | None = None
+    trained: float | None = None
+
+
+class Training(BaseModel):
+    """A training run on a review batch (``client.start_training()``, ``client.training()``).
+
+    ``status`` is ``"queued"``, ``"running"``, ``"succeeded"`` or ``"failed"``.
+    The run is done when it has failed, or has succeeded **and** has a
+    ``config_id``: publishing the trained config can lag the run, and ``error``
+    says why while it does. ``client.wait_for_training()`` waits for that.
+    """
+
+    model_config = ConfigDict(extra="ignore")
+
+    training_id: int
+    batch_id: int
+    status: str
+    progress: TrainingProgress = Field(default_factory=TrainingProgress)
+    error: str | None = None
+    scores: TrainingScores = Field(default_factory=TrainingScores)
+    config_id: str | None = None
+    """The trained setup: pass it to ``extract(config_id=...)``."""
+    created_at: datetime | None = None
+    finished_at: datetime | None = None
 
 
 class ExtractMeta(BaseModel):
