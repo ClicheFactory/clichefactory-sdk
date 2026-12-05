@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import warnings
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Literal, TypeVar
 
@@ -22,6 +24,9 @@ from clichefactory.types import (
     ParsingOptions,
     PostprocessFn,
     ResolverSpec,
+    ReviewBatch,
+    Training,
+    TrainingModel,
 )
 
 T = TypeVar("T", bound=BaseModel)
@@ -538,3 +543,334 @@ class Client:
             self.draft_model_async(description, current_model=current_model, language=language)
         )
 
+
+    # ── Review batches and training ──────────────────────────────────────
+
+    async def create_review_batch_async(
+        self,
+        files: Sequence[str | os.PathLike[str]] | None = None,
+        *,
+        file_uris: Sequence[str] | None = None,
+        schema: type[BaseModel] | dict[str, Any] | None = None,
+        model: ModelDraft | dict[str, Any] | None = None,
+        config_id: str | None = None,
+        name: str | None = None,
+        idempotency_key: str | None = None,
+    ) -> ReviewBatch:
+        """Send sample documents to be prefilled and reviewed by a person; train on them later.
+
+        A review batch is the first step of customising extraction for your
+        documents. The service prefills each document with an extraction
+        (billed as extraction), and the person who knows the documents
+        confirms or corrects the values at ``review_url``, in a browser, with
+        no account. Once enough are reviewed, :meth:`start_training` trains on
+        them::
+
+            batch = client.create_review_batch(files=paths, schema=Invoice)
+            print(batch.review_url)  # send it to the reviewer
+
+        Send 20 to 50 documents that look like the ones you will extract from
+        (at most 100), as local ``files`` (uploaded first) or as ``file_uris``
+        from earlier uploads, and exactly one of:
+
+        - ``schema``: a Pydantic model or a JSON Schema dict, as for
+          ``client.cliche()``;
+        - ``model``: a :class:`~clichefactory.ModelDraft` from
+          :meth:`draft_model` (or its ``.model``);
+        - ``config_id``: a setup saved in the web app, whose mode and model key
+          the prefill uses.
+
+        Returns the batch's ``batch_id``, ``review_url`` and ``status``
+        (``"prefilling"``). Read it with :meth:`review_batch` until it is
+        ``"ready"``, usually minutes. ``idempotency_key``: a fresh one is made
+        per call and reused for the SDK's own retries; pass your own to make a
+        retry from your code return the same batch. Service mode only.
+        """
+        from clichefactory._review_batches import (
+            MAX_FILES,
+            new_idempotency_key,
+            service_create_review_batch,
+        )
+
+        body: dict[str, Any] = {}
+        sources = [k for k, v in (("schema", schema), ("model", model), ("config_id", config_id)) if v is not None]
+        if len(sources) != 1:
+            raise ValidationError(
+                ErrorInfo(
+                    code="review_batch.invalid_request",
+                    message=f"Pass exactly one of schema, model and config_id (got {', '.join(sources) or 'none'}).",
+                )
+            )
+        if schema is not None:
+            if isinstance(schema, dict):
+                body["json_schema"] = schema
+            elif isinstance(schema, type) and hasattr(schema, "model_json_schema"):
+                body["json_schema"] = schema.model_json_schema()
+            else:
+                raise ValidationError(
+                    ErrorInfo(
+                        code="review_batch.invalid_request",
+                        message="schema must be a Pydantic model class or a JSON Schema dict.",
+                    )
+                )
+        elif model is not None:
+            body["model"] = model.model if isinstance(model, ModelDraft) else model
+        else:
+            if not isinstance(config_id, str) or not config_id.strip():
+                raise ValidationError(
+                    ErrorInfo(code="review_batch.invalid_request", message="config_id must be a non-empty string (cfg-...).")
+                )
+            body["config_id"] = config_id.strip()
+        if name is not None:
+            body["name"] = name
+
+        if (files is None) == (file_uris is None) or not (files or file_uris):
+            raise ValidationError(
+                ErrorInfo(
+                    code="review_batch.invalid_request",
+                    message="Pass the documents as files (local paths) or as file_uris, not both.",
+                    hint="20 to 50 documents like the ones you will extract from make a good batch.",
+                )
+            )
+        documents = list(files if files is not None else file_uris)  # type: ignore[arg-type]
+        if len(documents) > MAX_FILES:
+            raise ValidationError(
+                ErrorInfo(
+                    code="review_batch.invalid_request",
+                    message=f"A review batch takes at most {MAX_FILES} documents, got {len(documents)}.",
+                )
+            )
+        if files is not None and any(str(f).startswith("s3://") for f in documents):
+            raise ValidationError(
+                ErrorInfo(
+                    code="review_batch.invalid_request",
+                    message="files takes local paths; pass uploaded documents as file_uris.",
+                )
+            )
+
+        api_key = self.require_service_auth()
+        body["file_uris"] = (
+            await self._upload_documents(api_key, documents) if files is not None else documents
+        )
+        data = await service_create_review_batch(
+            base_url=self._base_url,
+            api_key=api_key,
+            body=body,
+            idempotency_key=idempotency_key or new_idempotency_key(),
+        )
+        return ReviewBatch.model_validate(data)
+
+    def create_review_batch(
+        self,
+        files: Sequence[str | os.PathLike[str]] | None = None,
+        *,
+        file_uris: Sequence[str] | None = None,
+        schema: type[BaseModel] | dict[str, Any] | None = None,
+        model: ModelDraft | dict[str, Any] | None = None,
+        config_id: str | None = None,
+        name: str | None = None,
+        idempotency_key: str | None = None,
+    ) -> ReviewBatch:
+        """Synchronous :meth:`create_review_batch_async`."""
+        from clichefactory._utils import run_sync
+
+        return run_sync(
+            self.create_review_batch_async(
+                files,
+                file_uris=file_uris,
+                schema=schema,
+                model=model,
+                config_id=config_id,
+                name=name,
+                idempotency_key=idempotency_key,
+            )
+        )
+
+    async def _upload_documents(self, api_key: str, paths: list[Any], *, max_concurrency: int = 5) -> list[str]:
+        """Upload local files through presigned URLs; their ``file_uri``s, in order."""
+        from clichefactory._upload import presign_and_upload_file
+
+        scope = self._scope
+        sem = asyncio.Semaphore(max_concurrency)
+
+        async def _one(path: Any) -> str:
+            async with sem:
+                result = await presign_and_upload_file(
+                    base_url=self._base_url,
+                    api_key=api_key,
+                    tenant_id=scope.tenant_id or "default",
+                    project_id=scope.project_id or self._project or "default",
+                    task_id=scope.task_id or self._task or "default",
+                    upload_kind="document",
+                    file_path=path,
+                )
+                return result.file_uri
+
+        return list(await asyncio.gather(*[_one(p) for p in paths]))
+
+    async def review_batch_async(self, batch_id: int) -> ReviewBatch:
+        """A review batch: its ``status``, ``review_url`` and ``items`` counted.
+
+        ``items.reviewed`` counts the documents the reviewer saved as complete;
+        training needs at least 10 (20 to 50 is better). The reviewer works at
+        their own pace, so read this when asked or now and then, not in a
+        tight loop. ``review_url`` is always a current link. Raises
+        ``NotFoundError`` (``review_batch.not_found``) for another account's
+        batch or one made in the web app. Service mode only.
+        """
+        from clichefactory._review_batches import check_id, service_get_review_batch
+
+        check_id(batch_id, "batch_id")
+        api_key = self.require_service_auth()
+        data = await service_get_review_batch(base_url=self._base_url, api_key=api_key, batch_id=batch_id)
+        return ReviewBatch.model_validate(data)
+
+    def review_batch(self, batch_id: int) -> ReviewBatch:
+        """Synchronous :meth:`review_batch_async`."""
+        from clichefactory._utils import run_sync
+
+        return run_sync(self.review_batch_async(batch_id))
+
+    async def start_training_async(
+        self,
+        batch_id: int,
+        *,
+        llm: TrainingModel | Endpoint | dict[str, Any] | None = None,
+        idempotency_key: str | None = None,
+    ) -> Training:
+        """Train a model from a reviewed batch, with your own model key (BYOK).
+
+        ``llm`` is the model to train for and your key for it::
+
+            run = client.start_training(batch.batch_id, llm={
+                "provider_model": "openai/gpt-4o-mini",  # openai/, anthropic/ or gemini/
+                "api_key": os.environ["OPENAI_API_KEY"],
+            })
+
+        Leave it out when the batch was made from a ``config_id`` that has a
+        model key. The key is kept, encrypted, in your account's key library,
+        and the trained config keeps its own copy, so calls with its
+        ``config_id`` run on it. Here it is a ``SecretStr`` and never appears
+        in a repr, an error or a log line.
+
+        Returns the run (``status`` ``"queued"``). It takes tens of minutes:
+        :meth:`wait_for_training` waits for its ``config_id``. One run at a
+        time per batch and one API-started run per account: a second raises
+        :class:`~clichefactory.errors.TrainingInProgressError` with the
+        running one's ``training_id``. Fewer than 10 reviewed documents raises
+        :class:`~clichefactory.errors.NotEnoughReviewedError`.
+
+        Each call starts a new run: it gets a fresh ``idempotency_key``, reused
+        for the SDK's own retries. Pass your own to make a retry from your code
+        return the same run; after a run has failed, start again with a new
+        one. Needs a paid account; a run that succeeds is billed the flat BYOK
+        training fee. Service mode only.
+        """
+        from clichefactory._review_batches import (
+            check_id,
+            new_idempotency_key,
+            service_start_training,
+            training_model,
+        )
+
+        check_id(batch_id, "batch_id")
+        model = training_model(llm)
+        api_key = self.require_service_auth()
+        data = await service_start_training(
+            base_url=self._base_url,
+            api_key=api_key,
+            batch_id=batch_id,
+            llm=model,
+            idempotency_key=idempotency_key or new_idempotency_key(),
+        )
+        return Training.model_validate({"batch_id": batch_id, **data})
+
+    def start_training(
+        self,
+        batch_id: int,
+        *,
+        llm: TrainingModel | Endpoint | dict[str, Any] | None = None,
+        idempotency_key: str | None = None,
+    ) -> Training:
+        """Synchronous :meth:`start_training_async`."""
+        from clichefactory._utils import run_sync
+
+        return run_sync(self.start_training_async(batch_id, llm=llm, idempotency_key=idempotency_key))
+
+    async def training_async(self, batch_id: int, training_id: int) -> Training:
+        """A training run: ``status``, ``progress``, ``scores`` and, once published, ``config_id``.
+
+        ``scores.untrained`` and ``scores.trained`` are accuracy from 0 to 1
+        on reviewed documents held out from training; rough with a small
+        batch. A run that ``succeeded`` is done once ``config_id`` is set:
+        pass it to ``extract(config_id=...)``. Service mode only.
+        """
+        from clichefactory._review_batches import check_id, service_get_training
+
+        check_id(batch_id, "batch_id")
+        check_id(training_id, "training_id")
+        api_key = self.require_service_auth()
+        data = await service_get_training(
+            base_url=self._base_url, api_key=api_key, batch_id=batch_id, training_id=training_id
+        )
+        return Training.model_validate(data)
+
+    def training(self, batch_id: int, training_id: int) -> Training:
+        """Synchronous :meth:`training_async`."""
+        from clichefactory._utils import run_sync
+
+        return run_sync(self.training_async(batch_id, training_id))
+
+    async def wait_for_training_async(
+        self,
+        batch_id: int,
+        training_id: int,
+        *,
+        poll_interval: float = 60.0,
+        timeout: float | None = None,
+        publish_timeout: float = 600.0,
+    ) -> Training:
+        """Wait until a run is done, and return it with its ``config_id``.
+
+        Reads the run every ``poll_interval`` seconds (runs take tens of
+        minutes and can queue behind others, so a minute is plenty). Returns
+        once it has succeeded **and** its config is published. Raises
+        :class:`~clichefactory.errors.TrainingError` with ``e.training`` set:
+
+        - ``training.failed``: the run failed; the message is why.
+        - ``training.not_published``: it succeeded, but the config was still
+          not published after ``publish_timeout`` seconds.
+        - ``training.wait_timeout``: ``timeout`` seconds passed; the run goes on.
+        """
+        from clichefactory._review_batches import check_id, wait_for_training
+
+        check_id(batch_id, "batch_id")
+        check_id(training_id, "training_id")
+        return await wait_for_training(
+            lambda: self.training_async(batch_id, training_id),
+            poll_interval=poll_interval,
+            timeout=timeout,
+            publish_timeout=publish_timeout,
+        )
+
+    def wait_for_training(
+        self,
+        batch_id: int,
+        training_id: int,
+        *,
+        poll_interval: float = 60.0,
+        timeout: float | None = None,
+        publish_timeout: float = 600.0,
+    ) -> Training:
+        """Synchronous :meth:`wait_for_training_async`."""
+        from clichefactory._utils import run_sync
+
+        return run_sync(
+            self.wait_for_training_async(
+                batch_id,
+                training_id,
+                poll_interval=poll_interval,
+                timeout=timeout,
+                publish_timeout=publish_timeout,
+            )
+        )

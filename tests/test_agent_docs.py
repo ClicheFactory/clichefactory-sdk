@@ -116,6 +116,56 @@ def test_rest_check_matches_path_templates(openapi):
     assert _contract._check_curl(openapi, call) == []
 
 
+def test_rest_check_reads_every_success_answer(openapi):
+    # Both POSTs answer 202 (accepted, the work runs on).
+    spec = openapi["paths"]["/v1/review-batches"]["post"]
+    assert {"batch_id", "review_url", "status"} <= _contract._response_names(openapi, spec)
+    spec = openapi["paths"]["/v1/review-batches/{batch_id}/training"]["post"]
+    assert {"training_id", "status"} <= _contract._response_names(openapi, spec)
+
+
+def test_rest_check_follows_dotted_names(openapi):
+    spec = openapi["paths"]["/v1/review-batches/{batch_id}/training"]["post"]
+    # llm is optional (anyOf: [object, null]); its fields are one level down.
+    assert {"llm", "llm.provider_model", "llm.api_key"} <= _contract._request_names(openapi, spec)
+    spec = openapi["paths"]["/v1/review-batches/{batch_id}/training/{training_id}"]["get"]
+    assert {"scores.trained", "progress.percent"} <= _contract._response_names(openapi, spec)
+
+
+def test_rest_check_catches_a_missing_nested_name(openapi, monkeypatch):
+    op = OPERATIONS["get_training"]
+    fields = dict(op.fields, trained=Name(rest="scores.trained_score", python="Training.scores.trained"))
+    monkeypatch.setitem(OPERATIONS, "get_training", _replace(op, fields=fields))
+    assert any("returns no 'scores.trained_score'" in p for p in check_rest(openapi))
+
+
+def test_rest_check_reads_nested_json_keys(openapi):
+    url = "https://api.clichefactory.com/v1/review-batches"
+    block = (
+        f"curl -s -X POST {url}/7/training -d '{{\"llm\": {{\"provider\": \"openai\"}}}}'\n"
+        # json_schema is free-form: its keys are the caller's, not the API's.
+        f"curl -s -X POST {url} -d '{{\"file_uris\": [], \"json_schema\": {{\"type\": \"object\"}}}}'\n"
+    )
+    problems = [p for call in _contract._curl_calls(block) for p in _contract._check_curl(openapi, call)]
+    assert problems == [
+        "the example sends 'llm.provider' to POST /v1/review-batches/{batch_id}/training, "
+        "which takes no such field"
+    ]
+
+
+def test_python_check_follows_dotted_fields(monkeypatch):
+    op = OPERATIONS["get_training"]
+    fields = dict(op.fields, trained=Name(rest="scores.trained", python="Training.scores.trained_score"))
+    monkeypatch.setitem(OPERATIONS, "get_training", _replace(op, fields=fields))
+    assert any("Training has no 'scores.trained_score'" in p for p in check_python())
+
+
+def test_dotted_names_render_whole():
+    src = "{field:get_training.trained} and {field:get_review_batch.reviewed}\n"
+    assert render(src, "rest") == "`scores.trained` and `items.reviewed`\n"
+    assert render(src, "python") == "`scores.trained` and `items.reviewed`\n"
+
+
 def test_python_check_catches_a_renamed_argument(monkeypatch):
     op = OPERATIONS["draft"]
     params = dict(op.params, language=Name(rest="language", python="lang", mcp="language"))

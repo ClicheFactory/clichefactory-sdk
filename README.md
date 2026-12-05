@@ -196,6 +196,51 @@ clichefactory draft "also the VAT number" --refine model.json -o schema.json --s
 clichefactory extract invoice.pdf --schema schema.json
 ```
 
+### Customise: review samples, then train
+
+When extraction works but is not accurate enough on your documents, have
+someone who knows them review prefilled samples, then train on what they
+confirmed. The result is a `config_id` for production.
+
+```python
+import os
+from pathlib import Path
+
+# 20 to 50 documents like the ones you extract from (at most 100).
+batch = client.create_review_batch(
+    files=sorted(Path("samples").glob("*.pdf")), schema=Invoice, name="Carrier invoices"
+)
+print(batch.review_url)  # for the reviewer: no account needed
+
+# Later: at least 10 saved with "Save and complete" (20+ is better).
+print(client.review_batch(batch.batch_id).items)
+
+run = client.start_training(
+    batch.batch_id,
+    llm={"provider_model": "openai/gpt-4o-mini", "api_key": os.environ["OPENAI_API_KEY"]},
+)
+run = client.wait_for_training(batch.batch_id, run.training_id)  # tens of minutes
+print(run.scores.untrained, run.scores.trained)
+data = client.cliche(Invoice).extract(file="invoice.pdf", config_id=run.config_id)
+```
+
+- The schema can also be a `draft.model` (`model=`) or a saved config
+  (`config_id=`); local files are uploaded first, or pass `file_uris=`.
+- Prefilling is billed as extraction. A run that succeeds is billed the flat
+  BYOK training fee, and the model calls go to your own key. Training needs a
+  paid account.
+- The model key (`openai/`, `anthropic/` or `gemini/`) is a `SecretStr` from
+  here on: never in a repr, an error or a log line. It is saved, encrypted, in
+  your key library in the web app, and the trained config keeps its own copy:
+  to stop a published `config_id` using it, unpublish the config or publish it
+  again with another key.
+- One run per batch at a time, and one API-started run per account:
+  `TrainingInProgressError` names the running one (`training_id`). Fewer than
+  10 reviewed documents raises `NotEnoughReviewedError`.
+- Each `create_review_batch()` and `start_training()` gets a fresh
+  `Idempotency-Key`, reused for the SDK's own retries; pass `idempotency_key=`
+  to make your own retries return the same batch or run.
+
 ## Coding agents
 
 Using Claude Code or another coding agent to integrate ClicheFactory? Give it
